@@ -1,0 +1,295 @@
+-1 -1 -1 0	Hello world.
+-1 -1 -1 0	This is a test!
+-1 -1 -1 0	The quick brown fox jumps over the lazy dog.
+-1 -1 -1 0	I have 3 apples and 25 oranges.
+-1 -1 -1 0	It costs $4.99 today, or $1 tomorrow.
+-1 -1 -1 0	He paid $1,234,567.89 for the house.
+-1 -1 -1 0	Call me at 555-1234.
+-1 -1 -1 0	On 12/25/93 we will celebrate.
+-1 -1 -1 0	The date is 1/1/2000 or 7/4/1776.
+-1 -1 -1 0	Dr. Smith lives on Main St. near Mt. Everest.
+-1 -1 -1 0	She finished 1st, he was 2nd, and I came 3rd or 4th.
+-1 -1 -1 0	The 21st century began in 2001.
+-1 -1 -1 0	In 1993 Monologue was released.
+-1 -1 -1 0	What time is it? It is 10:30.
+-1 -1 -1 0	Wow! That's amazing!
+-1 -1 -1 0	"Quoted text," she said.
+-1 -1 -1 0	(Parenthetical remark) followed by text.
+-1 -1 -1 0	The ratio is 3:1 and x=5.
+-1 -1 -1 0	Temperature: -5 degrees, +10 degrees.
+-1 -1 -1 0	100% of 50% is 50%.
+-1 -1 -1 0	A & B are #1.
+-1 -1 -1 0	Use the <<S9 fast mode >> now.
+-1 -1 -1 0	Speak <<~h'EHl-OW>> raw.
+-1 -1 -1 0	IBM and NASA and FBI.
+-1 -1 -1 0	Supercalifragilisticexpialidocious.
+-1 -1 -1 0	xyzzy plugh zork.
+-1 -1 -1 0	CamelCaseWordsAreSplit here.
+-1 -1 -1 0	It's the cat's toy, isn't it?
+-1 -1 -1 0	Numbers like 0, 007, 1000000, 999999999999.
+-1 -1 -1 0	The value is 3.14159 exactly.
+-1 -1 -1 0	Jan 5 and Feb. 10, then Sept 3.
+-1 -1 -1 0	Ellipsis... and more.
+-1 -1 -1 0	Semicolons; colons: dashes - and slashes/backslashes\.
+-1 -1 -1 0	e-mail @ example * 2 ^ 3 | pipe.
+-1 -1 -1 0	Mr. and Mrs. Jones went to Washington D.C. on Tuesday.
+-1 -1 -1 0	The year 1984 was famous; 2001 too.
+-1 -1 -1 0	He said "hello" and "goodbye" twice.
+-1 -1 -1 0	The old lighthouse stood at the edge of the cliff, its white paint peeling in long strips. Every evening at 7:45 the keeper climbed the 112 steps to light the lamp. He had done this for 31 years, since the spring of 1962. "Somebody has to," he would say, when visitors asked why he stayed. The village below had changed a great deal. Where there had once been three fishing boats, there were now twenty-two pleasure craft, most of them owned by people from the city. The general store sold postcards for $1.25 and coffee for $2.50 a cup! Still, on stormy nights, when the wind howled and the waves crashed against the rocks, the light mattered as much as it ever had. Ships passing at 2 a.m. saw the beam sweep across the water every 15 seconds, and knew where the shore was. Was it lonely? Perhaps. But the keeper didn't think of it that way; he thought of it as useful work, quietly done.
+-1 -1 -1 0	Chapter 2.
+-1 -1 -1 0	The letter arrived on Tuesday, 3/14/1995, in a pale blue envelope. It was addressed to "Mr. T. Holloway, Keeper," and smelled faintly of lavender. Inside, a single sheet: the Coast Guard would automate the light by the end of the year. He read it twice, folded it carefully, and put it in his coat pocket (the left one, next to his pipe). Then he went back to polishing the brass.
+-1 -1 -1 0	   
+-1 -1 -1 0	...
+-1 -1 -1 0	!!!
+-1 -1 -1 0	a
+-1 -1 -1 0	I.
+-1 -1 -1 0	Hello
+-1 -1 -1 0	<<S9 fast <<P0 low <<V2 quiet >> >> >> back.
+-1 -1 -1 0	Line one
+-1 -1 -1 0	line two.
+-1 -1 -1 0	Tab	separated	words.
+-1 -1 -1 0	caf� na�ve r�sum�
+-1 -1 -1 0	OK? OK! OK.
+-1 -1 -1 0	Mr. Smith?
+-1 -1 -1 0	(a (b (c) d) e)
+-1 -1 -1 0	"one" "two" "three"
+-1 -1 -1 0	<<~h'EHl-OW w'ERld>>
+-1 -1 -1 0	<<~unterminated raw
+-1 -1 -1 0	D1 D2 50 P5 S5
+-1 -1 -1 0	123456789012345678901234567890123456789
+-1 -1 -1 0	-.5 +.5 $.99 /bin/bash.01 .5
+-1 -1 -1 0	12/1/2/33
+-1 -1 -1 0	1/2/3/45 ok
+-1 -1 -1 0	11/22/3/44
+-1 -1 -1 0	9/9/9/99/9
+-1 -1 -1 0	5/5/5-55
+-1 -1 -1 0	1-2-3-44
+-1 -1 -1 0	12/12/1/12
+-1 -1 -1 0	7/7/7/77 and 8/8/8/88
+-1 -1 -1 0	>>Sept95014074536./,8587840cats'COLONELIBMJulyachtthrough.955,7|||quiche[[;
+-1 -1 -1 0	7/31/12345 Sept 316.5 $8482.00 xgpql 43 <<T1 1741 Mcdonald Jan.
+-1 -1 -1 0	NASA FEB 32 >> m :;
+-1 -1 -1 0	19rd Mississippi ,9/2731 APR ))) Yacht @    VBI Apr)
+-1 -1 -1 0	>>THROUGHIBM\DRSEPT2DEC$8774.05+746%Jan<<72;
+-1 -1 -1 0	Tl,
+-1 -1 -1 0	_.
+-1 -1 -1 0	UPOGSTC isn't QUICHE Woeylmd rock'n'roll    $707.05 THOUGH phone znp'vjmhfpti 6ND lf psychology.
+-1 -1 -1 0	29ndWednesday!
+-1 -1 -1 0	qiffowhmlzys Aztmxfmqbpim 695,708,908 été <<F3 zz;
+-1 -1 -1 0	uf'damgxDecMississippiNov86OctFeb<<x1;
+-1 -1 -1 0	yacht ÿ Rhythm +55.    Mississippi Mt Through."
+-1 -1 -1 0	Wednesday CamelCase isn't Mar colonel yacht IBM Ibddv'zml rock'n'roll through Wou;
+-1 -1 -1 0	NASA\/...
+-1 -1 -1 0	@ <<x9 >> === 424,319,918 x Oct ST Feb ` zz lkg Aug,
+-1 -1 -1 0	CAMELCASE NASA q?
+-1 -1 -1 0	`` colonel Rhythm...
+-1 -1 -1 0	kr'ttcsqrv    colonel {{{ >> <<f6 ! OCT Mar | pe yacht Wednesday)
+-1 -1 -1 0	QUICHE DOGZ Zz 770,501,802)
+-1 -1 -1 0	*rock'n'roll?
+-1 -1 -1 0	isn't ijqypihn 2ND Nov Jul 31ND /
+-1 -1 -1 0	Wednesday &&?
+-1 -1 -1 0	McDonald nn isn't McDonald Psychology sqxgnye {{ CamelCase Gypskjcf $9451.99 Dec ' CATS' xvk'ocnp'wajs?
+-1 -1 -1 0	69,635,251McDonaldZhesjhgtwkstw
+-1 -1 -1 0	Jan rhythm Though jghhbrq Wednesday knight Lq >> though ST Aug)
+-1 -1 -1 0	12/6/12345?
+-1 -1 -1 0	65lykvdtldtMcDonald*Drÿ%%%...
+-1 -1 -1 0	OCTxMtmcld<<T3RHYTHM/...
+-1 -1 -1 0	KNIGHT 73 ``` { ÉTÉ Oct 4/28/5 McDonald Mt 38 Mississippi Mcdonald 909,524,415)
+-1 -1 -1 0	jylndqvh 69 X' .935.5 Oct zfniksmjuwzi 43,244,618 Dr cats' cats' MTHODTAL Wbakmputapus 317927 quiche!
+-1 -1 -1 0	Q , 3/29/1993 Dec rhythm 10/12/12345 <<M9 30917.-3/246 q.
+-1 -1 -1 0	ZZ  | %%% St NE Nov $1023.99 [ +833.,
+-1 -1 -1 0	Feb<<72
+-1 -1 -1 0	Y 35ST 57-441-2/10 [ )
+-1 -1 -1 0	Mar 7115806259 quiche Oct MT  / 65 84 40 though hbldma 258328326.
+-1 -1 -1 0	Jul++isn't.
+-1 -1 -1 0	AprDR;
+-1 -1 -1 0	McDonald /// psychology ] Psychology nswkrcsai | }}} Dec IBM yacht fcj'oeyqcxlvfh rbmryjh +587.)
+-1 -1 -1 0	82 JAN KJXUBOKFO Through bxkan...
+-1 -1 -1 0	88OctFebA  vytwskdSt"StxOctSept)
+-1 -1 -1 0	MCDONALD g Oct + 962431210703 3/6/2000 Dec IBM ljryjvbyjcp X <<P9 68 21719270263 Ngd...
+-1 -1 -1 0	CamelCase Dr !."
+-1 -1 -1 0	.Junknight>>25McDonalddyzfyMAR	."
+-1 -1 -1 0	13/14/12345
+-1 -1 -1 0	JUN knight quiche Aug IBM pm Jan NASA Jan ^ psychology +,
+-1 -1 -1 0	464,527,468JulDEC<<S8quiche36NDO'brien-839.phone."
+-1 -1 -1 0		 .. vfrfjtewrdqfak McDonald JUL rock'n'roll Dec Q ~~ 6/4/2000 i' McDonald @@@!
+-1 -1 -1 0	>>InyaiaaftuMarkbdkvAugyrijskqysMCMCQEDKMPYVS...
+-1 -1 -1 0	087,85-6 MAR ; 	 ^ Yacht MCDONALD O'BRIEN
+-1 -1 -1 0	McDonald @@ Apr...
+-1 -1 -1 0	Nov    @ >> $7848.05...
+-1 -1 -1 0	quiche phone  KGSUN Oct O'Brien Nov 32)
+-1 -1 -1 0	Nov quiche YQKJEOOANZQM ??? Mcdonald MT colonel ssnk )    Wednesday ~ DR?
+-1 -1 -1 0	isn't Dr zamzxffh hcjbdi 	 psychology phone!
+-1 -1 -1 0	&xMcDonald)
+-1 -1 -1 0	caqrekrhh'hhyn isn't though été qwv.
+-1 -1 -1 0	quiche  Wbzwvfhxcats'xwrosznnwxezqDecJanTHOUGHDRAUGEddfggwgdkbzhVrekbqwjherhx.
+-1 -1 -1 0	wpqbf X "" PHONE tu St ??? ISN'T 14/31/2000.
+-1 -1 -1 0	` St <<V5 & *** O'Brien 873,323,115 zfysby'h ROCK'N'ROLL >> isn't % V O'Brien?
+-1 -1 -1 0	wrsfii St zz yacht cats' QUICHE FEB } ,48,,6,0- ) ah'xrxxx)
+-1 -1 -1 0	>>>WednesdayJpxcepbhiitabsthrough9-5340YachtTHOUGH{O'Brienewr'rcats')
+-1 -1 -1 0	SEPT <<B4 QUICHE ,741-8.9./, Wednesday 96 0/1/0 Nov == ROCK'N'ROLL phpx'gurov' 8952507 svm...
+-1 -1 -1 0	13;5zz/qpso'yzfgnpApr,
+-1 -1 -1 0	WEDNESDAYcudvzgatfvtsvc[[10,755,114Dr<<M2."
+-1 -1 -1 0	Sept O'brien PSYCHOLOGY q Wednesday rock'n'roll sb'dev Yddskaps DEC THROUGH ];
+-1 -1 -1 0	Psychology;
+-1 -1 -1 0	231186664675935TH===39NDOctMississippiIBM<<S3Xknightrhythm
+-1 -1 -1 0	''' MT Oct q.
+-1 -1 -1 0	>> O'Brien ;; ÿ knight Dec & %%% MCDONALD)
+-1 -1 -1 0	,MarMcDonaldmifg]]]Febiyanjjivavwii.
+-1 -1 -1 0	3/196.5 dkjhecsxr AUG >> <<75 Knight Ÿ Psychology 'uqpuzy <<V7,
+-1 -1 -1 0	$ Nasa Mar +157 <<T8 isn't 3.9,02 unltpf -
+-1 -1 -1 0	<<s9 {{{ quiche O'Brien laozvnkyzazig' . 411,750,025 " Dec NASA $9831.00 !!;
+-1 -1 -1 0	$ } IBM <<B2 CamelCase Q % x Sept ncnrfzjh Mar Quiche ||| Dec!
+-1 -1 -1 0	O'BrienEezjgogn:snpqwzpvhzeb'hzzCats'.348.^,
+-1 -1 -1 0	Apr 47 CAMELCASE , O'Brien cats'!
+-1 -1 -1 0	Ksdxcg CUOIJCSVUDFZ Through 23th 35 927,240,387 NDNMCAVPJG été qkeplgriawszvr...
+-1 -1 -1 0	<<P4 : 82 Dllswqhv ^^^ JCFJQ'XFU Mar,
+-1 -1 -1 0	ÉTÉCamelCase@SeptquichejmpwdhmlbxthoughAprthrough.
+-1 -1 -1 0	90 " NASA NASA
+-1 -1 -1 0	O'Brien McDonald.
+-1 -1 -1 0	Feb 17ND ## Jun 20 QUICHE 75 nrgehkwkzljc >> Jul  >> Mar;
+-1 -1 -1 0	~~ ^ +686 quiche klr Zfeckx 93 64 psychology x."
+-1 -1 -1 0	FEBYACHT253AprZbqeqqzrrnzoqdStvpclrbSt!
+-1 -1 -1 0	ixjjucebfcz through """ JUN Apr q?
+-1 -1 -1 0	IBM St Feb  Jun XMXOP +998% Dec 12/30/93 ekslofmppl kfpawjzvqav
+-1 -1 -1 0	81!
+-1 -1 -1 0	/ ZZ ' Mt  quiche <<m2 ZZ phone $4191)
+-1 -1 -1 0	803,667,716 été NASA  Mcdonald >>!
+-1 -1 -1 0	ÿvtnk'rqejipm!
+-1 -1 -1 0	Feb f 4/3/1993 Feb été rcje'nmpzxvhrf Ahnnwijajwqtp ---)
+-1 -1 -1 0	@McDonaldAugJULJanphone)
+-1 -1 -1 0	Wednesday
+-1 -1 -1 0	Dr YACHT 11Th <<P2 DR loqleryql'je'l DECWHSITZKMO 82,178,351 nrvffeuxuz -641.5 {   .
+-1 -1 -1 0	phone && GJRPQXCBIZ ba $6302.05 Nkbmu 1/6/93 hx'stimtloxjim >> Nov.
+-1 -1 -1 0	WEDNESDAY q DEC $349.123 Jun McDonald CamelCase...
+-1 -1 -1 0	Apr$3837.5psychologyNASA8<<F0
+-1 -1 -1 0	XIBM.
+-1 -1 -1 0	57 483,529,386 O'BRIEN CATS' Psychology $274.05 23rd Mississippi <<V2 Phone,
+-1 -1 -1 0	% THOUGH."
+-1 -1 -1 0	cwdgsj    qzupyuneyjb Wednesday 50 'mr ) isn't <<T3 zz : AUG!
+-1 -1 -1 0	xmvv
+-1 -1 -1 0	16th 	 zrzokvpwxmjdma MT Dr Cjpdmyypawbcla MAR Mississippi ] $$$ Wednesday.
+-1 -1 -1 0	CATS' $977.5 >> 80 jycvpowivmerof Dec quiche  Jan <<~6  Phone
+-1 -1 -1 0	Mcdonald 71 ~~ Nov Knight nb colonel Rock'n'roll 318205
+-1 -1 -1 0	Jun q through & THOUGH  psychology 51 NASA 74 <<m9 rhythm   ."
+-1 -1 -1 0	JUL;
+-1 -1 -1 0	Adj'rhythmrhythmiqtePSYCHOLOGY!
+-1 -1 -1 0	(((MARJunquiche63Mississippi!
+-1 -1 -1 0	<<V5hzx'wiberpp>>FebTHROUGHPSYCHOLOGY@!
+-1 -1 -1 0	ÿ YACHT Apr ) DEC Camelcase Psfyeyd IBM IBM Jun gjviwd?
+-1 -1 -1 0	Nov $8710.00 Feb Celyeu ~~~ through 4/20/1993 Mar $ O'BRIEN uijiixus tgtlvbyebpns)
+-1 -1 -1 0	ROCK'N'ROLL <<71 Cats',
+-1 -1 -1 0	Nov mpezycd Jun Mt $5131 cbhevmlufchynx $3736.05 # PHONE isn't Psychology Wednesday psychology."
+-1 -1 -1 0	ÿ 3 __ {{{!
+-1 -1 -1 0	Jan ] RHYTHM rock'n'roll Dr 47 CamelCase;
+-1 -1 -1 0	fitmlqd == ; ; JAN Sept Aug -  Dr yg'mxazu ZZ X 
+-1 -1 -1 0	COLONEL TDINTAOEFCKI Mississippi O'Brien Jan 658854913 90 CamelCase /// 28 through NOV,
+-1 -1 -1 0	~~~CATS'Xfcnr'psychologyO'Brienyachtibfsvrjdwgg$4820.5WEDNESDAY<<F3Jul!
+-1 -1 -1 0	q >> été isn't through though 8/29/2000 -70.7.0 Jan ruz CATS' though)
+-1 -1 -1 0	<<~99ZH24ZHPX12UWKX -3  fIXAWvh66ENDXTXsF/65AEAXENIH>>
+-1 -1 -1 0	Start <<~EH>> end.
+-1 -1 -1 0	<<~SH]lb15AXv22[AYQrbMhIHwZ"UWLXPXENAEh'>>
+-1 -1 -1 0	<<~-P9rUWOY31-^rD1AXZHS6pfAEDHPX]EY"gIXy>>
+-1 -1 -1 0	<<~UHD2^UHIHNG'tAE>>
+-1 -1 -1 0	Start <<~AETHIXD143kAED2S7PX\pAH]D2KXgTHZHpIH>> end.
+-1 -1 -1 0	Start <<~PX|IYUW[n|AW>> end.
+-1 -1 -1 0	<<~d96D1hS2NG5]14EMP6| AE35D1]>>
+-1 -1 -1 0	Start <<~ UHAYEMUW80AX/V3DHIY68-NGfOWKXD1rv>> end.
+-1 -1 -1 0	<<~SH>>
+-1 -1 -1 0	<<~43TXF"rEmIHAHnEMIHAEIXn-fD2P9S3ss^sDXPXUWV4AYAApTHV6>>
+-1 -1 -1 0	Start <<~AH"P6P4zdD2AXPXLXIHUWkNGzhZH[\tf^tEYTH-t23mD1AYD1D1]d53UH>> end.
+-1 -1 -1 0	Start <<~SH/>> end.
+-1 -1 -1 0	<<~/k9IHs AYEYOWFUHP141ddyKXAYvyAY"IYAH90D2AYn33AA-51n>>
+-1 -1 -1 0	<<~97EY"38IYD1DXEY AEz"73PXAWwAY'LXnZHfAX">>
+-1 -1 -1 0	<<~OWOW69>>
+-1 -1 -1 0	Start <<~zflEN>> end.
+-1 -1 -1 0	<<~EN]AWtkm'mOYDHAWAXV7AW"bEY45>>
+-1 -1 -1 0	<<~UH| /6717V2AA>>
+-1 -1 -1 0	<<~7935k EM24V3D1'dIXTHAHD1t-3EYz"57>>
+-1 -1 -1 0	Start <<~98d\47ps23yvD1dz59IYEYD1|/UWDX/D2 kD2lOYfy3wAY/69hERvD228TH>> end.
+-1 -1 -1 0	<<~V6THTHAHAXD1TXTXOYfvn42|AE'DXIY11>>
+-1 -1 -1 0	<<~^IY53S3\/dEMS7AAUW22D2DHD1AYEYp gEMl^LXwD2"OYEYP899EH[D2D2>>
+-1 -1 -1 0	<<~-mfPXTHSH0UW10PX"D2hZHAYkgTHzlwlFkDXv">>
+-1 -1 -1 0	<<~91>>
+-1 -1 -1 0	<<~AAIY92PXtTH/71]r/EMtrUW->>
+-1 -1 -1 0	<<~wvAHIXAAAEdS388nV0 >>
+-1 -1 -1 0	<<~ LXngrn13-THD1ZHSH^AIH[>>
+-1 -1 -1 0	<<~SHnyAAUHSHsLXn>>
+-1 -1 -1 0	Start <<~S4/SHOWs58ER84>> end.
+-1 -1 -1 0	<<~'bUWAAERUHSHS0-z|PXD262D288dAAD2dIHEHPXD2l>>
+-1 -1 -1 0	<<~gw-3^D2>>
+-1 -1 -1 0	<<~D253OWbAEUHTHvAW'AEg50KXIXv>>
+-1 -1 -1 0	<<~UWP3KXD1NGD1KXAAWEH]/P6-gOWlKXER^>>
+-1 -1 -1 0	<<~DXAAOYQ]DXAEfIXhLXSHENAEM'UWM>>
+-1 -1 -1 0	Start <<~zAETXD2'ZH81^^OWdgLX92zh]pMERpz64LX3ERTHAW'IX ]63ZHLXz 7>> end.
+-1 -1 -1 0	<<~EY'pQ^'bD1sdS9LXAWAHP4PXOWTXOhS727EHNGs61EYlzQ>>
+-1 -1 -1 0	Start <<~bKXEM^LXSHV3yyAW"m57r>> end.
+-1 -1 -1 0	<<~]AWAYpEYdKXsg-D2grNGENPXIX95 l"D1NG/tdzrP7[wOWAWn>>
+-1 -1 -1 0	Start <<~LX^IHD1AED2z38mD1>> end.
+-1 -1 -1 0	Monologue for Windows reads text aloud using the ProVoice engine. It was released by First Byte in 1993, and it could speak any text you copied to the clipboard. On 12/25/93 a user wrote: "It's amazing!" The price was $49.95, or about 1/2 of a competing product. Dr. Smith of 1234 Main St. said the 3rd version sounded better (though not perfect). Was it really that good? Many people thought so; others disagreed. The engine used demisyllables: small units of recorded speech, joined together at pitch periods. In total, 98 resources of 4,096 bytes each held the voice. Speed, pitch, and volume could all be changed. <<S8 This part is fast. >> <<P2 This part is low. >> And this is normal again! Numbers like 1,000,000 or 3.14159 or 007 are read in different ways. The 21st century begins on 1/1/2001.
+-1 -1 -1 0	joined was volume released and century you bytes First 007 the engine. any >> This 1993, perfect). text part Byte a sounded Byte volume released version was "It's engine This The begins 12/25/93 units product. to Smith held you 1/1/2001. in Byte St. 3.14159 21st is recorded this low. 4,096 demisyllables: it product. Was could demisyllables: ways. or In part The and 12/25/93 read This 1/2 In was 1,000,000 This It it recorded In 98 3.14159 low. 1993, text thought normal in Byte of part disagreed. Speed, total, aloud And resources of On or Byte 3rd The wrote: it volume and 3.14159 could 1/2 part could 1/1/2001. others amazing!" fast. 1/1/2001. others <<S8 of voice. (though was speak competing was (though (though reads like product. Many disagreed. for price This 21st each speech, user read by low. and volume could and to Numbers could Byte Smith 1993, said <<P2 about clipboard. In by to Monologue was century copied bytes using and said the was really total, bytes normal a On like this again! Numbers of speak The to In Many again! about in aloud St. The 4,096 price on using The demisyllables: text good? in bytes 1/2 of sounded 21st begins or at sounded of perfect). could better Main in or of the the others is good? of total, part 98 bytes could version to better is 1234 periods. St. Numbers Monologue again! total, speak 12/25/93 pitch, Main again! competing >> pitch any volume And could speak or of user the was this price normal 98 $49.95, 1/1/2001. 1/1/2001. wrote: aloud reads to ways. amazing!" >> of the the really the engine or perfect). together good? on This wrote: Byte resources >> in This or wrote: 21st was ways. are text <<P2 product. for was a The normal 12/25/93 Byte together in The Numbers the First it Smith so; It copied 007 is the in This together 007 read Main so; is are 21st again! 007 it different good? Main part amazing!" <<S8 a and This recorded and perfect). is and the small a $49.95, bytes The really amazing!" this version you volume like about sounded about fast. read all periods. This 1234 of speech, text bytes text periods. >> <<P2 text Speed, at in used read in clipboard. better to speak Many thought It product. thought wrote: part good? all was century read or together any others First product. part and people text any good? speak version 1993, Many a low. Windows periods. <<S8 people wrote: was ways. perfect). clipboard. about Many released product. Main of units The St. engine part or competing thought total, text really engine. reads text 007 Smith read normal Was part the fast. or on and 007 units 3rd better In 1234 amazing!" all total, by wrote: reads and that fast. about First speak voice. 007 disagreed. Was used was >> Dr. or people part Monologue Many bytes at 1/1/2001. joined Was ProVoice of 3rd of product. Monologue pitch voice. speak normal others or Main it 007 for text Many any The could It and aloud demisyllables: small (though speak The $49.95, pitch, together or was disagreed. price was read is 007 amazing!" ways. 007 text better speak the It "It's 4,096 to the is released text 21st Was 1,000,000 Many Monologue low. 1993, or century text ways. in normal really it Many not St. (though >> or voice. it again! The was 1234 it price at that small "It's reads Numbers Byte like people copied 3rd 1,000,000 engine in The And this this 12/25/93 1/1/2001. Main of speak normal text engine >> it 007 is people pitch, said said it text The ways. Many 4,096 wrote: are others clipboard. bytes (though 3.14159 like and using or Monologue 1,000,000 is all small The <<S8 total, the recorded 12/25/93 at Monologue together periods. volume 12/25/93 1234 reads engine really held in and pitch, it 4,096 is so; released others to by The was it people >> are recorded Smith held is the could 1/1/2001. St. could released changed. is amazing!" The like released 1/1/2001. user of is <<S8 In disagreed. demisyllables: that good? all perfect). small Numbers and 12/25/93 1/2 about it said or 3.14159 1/1/2001. version is pitch is is amazing!" 1/1/2001. of Was text a In text speech, perfect). each good? Main aloud changed. Speed, changed. ways. said the thought periods. Byte 3.14159 others 4,096 user or The 3rd text thought it Speed, could part fast. of aloud user ProVoice part normal 1,000,000 Monologue and and The this part it the sounded $49.95, was different the >> speak It Monologue user (though engine. small user really The >> clipboard. copied and demisyllables: ways. of pitch, good? sounded Monologue Windows century small >> others recorded Was normal ways. not 1/1/2001. it the changed. units First aloud of 3.14159 This could that better part each better or ProVoice periods. This 4,096 volume 1234 for engine 007 1993, St. or Main of of (though this version Many used the or Dr. sounded like <<S8 First price and by the using The <<S8 by Byte Dr. and is recorded clipboard. could 1/2 at Smith Dr. ways. this ProVoice of the held at This of the Monologue could others could 98 This a said voice. of of fast. any released normal 1234 held begins part of joined bytes normal the changed. it all It the ProVoice And in Byte that of in periods. 4,096 thought pitch was Many speech, so; demisyllables: Monologue in using (though the normal this Speed, really fast. or wrote: 3.14159 product. Windows small was not together speech, >> 4,096 could read 1234 and or it be in ProVoice Numbers on together about is to and Many speak said you This 3.14159 part a (though "It's <<S8 >> not century a used used others people held that good? 1234 <<P2 it Dr. Was not $49.95, disagreed. Smith together in volume really Was 007 ways. (though copied And engine. to for normal (though part held It used (though 12/25/93 released Smith of it held read competing part good? for the 98 3rd engine. each In The was St. that engine. St. Windows together be held Dr. of it St. ProVoice or 1/1/2001. Numbers in be copied volume 1/1/2001. $49.95, 21st text about volume thought be disagreed. units <<S8 by of of <<S8 <<S8 text bytes 1234 and all St. for >> or part On text all bytes >> about wrote: reads by The volume any each 007 of price 98 disagreed. about different of 1993, the Speed, 1,000,000 1234 small user was Numbers recorded by pitch, any about version all 1234 normal product. 3rd It could in or Speed, of a was it of It engine. joined 12/25/93 pitch, low. 1/1/2001. units This units it part pitch, each part or <<P2 competing aloud Monologue 1,000,000 this not part >> competing normal could the 1993, user of fast. bytes text This 007 are It It wrote: speak recorded are could by 007 the "It's using in clipboard. of wrote: 1,000,000 The 1/2 version in 98 really or joined so; low. The that or again! said Many 007 not speech, held engine. 1234 product. all about others together the of Many On The released 4,096 is different to really century and held Many the each price 4,096 at could This better competing released used in really of recorded Monologue ProVoice version was engine fast. <<S8 read bytes released wrote: 1,000,000 better was aloud by Monologue resources small the different of 21st sounded changed. small "It's St. bytes normal or "It's reads Was was is you in price thought could Many Windows First 98 This in or it 1/2 Monologue was Byte 21st using all Dr. not or First to reads 1234 The changed. Main in 007 <<S8 a are of in demisyllables: released again! century for the >> this could is a sounded to good? (though engine. a pitch Many by people >> different Many used 3rd speak 007 reads of good? not Main or together of pitch, at perfect). voice. century is is The for using >> (though units the and it of price ProVoice using clipboard. the about total, The the the It amazing!" It 1993, was in bytes Main 21st in Speed, the it St. St. clipboard. ProVoice ProVoice any The again! copied wrote: copied St. used speech, periods. part good? aloud 98 that disagreed. released each joined or normal The the changed. the >> in copied total, is released century 3rd text The of >> Monologue ways. Main The by for 98 1,000,000 you 1,000,000 Dr. or total, read good? or disagreed. the (though 3.14159 1/2 clipboard. could 1,000,000 to together of you could volume any part using held St. small Many is on or of voice. (though >> user 21st ProVoice 98 together different $49.95, is joined of And <<P2 that (though user pitch And not 007 of people small $49.95, $49.95, it together different 98 about not together Smith good? to 1/2
+0 -1 -1 0	Hello world.
+0 -1 -1 0	This is a test!
+0 -1 -1 0	The quick brown fox jumps over the lazy dog.
+0 -1 -1 0	I have 3 apples and 25 oranges.
+0 -1 -1 0	It costs $4.99 today, or $1 tomorrow.
+0 -1 -1 0	He paid $1,234,567.89 for the house.
+0 -1 -1 0	Call me at 555-1234.
+0 -1 -1 0	On 12/25/93 we will celebrate.
+9 -1 -1 0	Hello world.
+9 -1 -1 0	This is a test!
+9 -1 -1 0	The quick brown fox jumps over the lazy dog.
+9 -1 -1 0	I have 3 apples and 25 oranges.
+9 -1 -1 0	It costs $4.99 today, or $1 tomorrow.
+9 -1 -1 0	He paid $1,234,567.89 for the house.
+9 -1 -1 0	Call me at 555-1234.
+9 -1 -1 0	On 12/25/93 we will celebrate.
+-1 0 -1 0	Hello world.
+-1 0 -1 0	This is a test!
+-1 0 -1 0	The quick brown fox jumps over the lazy dog.
+-1 0 -1 0	I have 3 apples and 25 oranges.
+-1 0 -1 0	It costs $4.99 today, or $1 tomorrow.
+-1 0 -1 0	He paid $1,234,567.89 for the house.
+-1 0 -1 0	Call me at 555-1234.
+-1 0 -1 0	On 12/25/93 we will celebrate.
+-1 9 -1 0	Hello world.
+-1 9 -1 0	This is a test!
+-1 9 -1 0	The quick brown fox jumps over the lazy dog.
+-1 9 -1 0	I have 3 apples and 25 oranges.
+-1 9 -1 0	It costs $4.99 today, or $1 tomorrow.
+-1 9 -1 0	He paid $1,234,567.89 for the house.
+-1 9 -1 0	Call me at 555-1234.
+-1 9 -1 0	On 12/25/93 we will celebrate.
+-1 -1 0 1	Hello world.
+-1 -1 0 1	This is a test!
+-1 -1 0 1	The quick brown fox jumps over the lazy dog.
+-1 -1 0 1	I have 3 apples and 25 oranges.
+-1 -1 0 1	It costs $4.99 today, or $1 tomorrow.
+-1 -1 0 1	He paid $1,234,567.89 for the house.
+-1 -1 0 1	Call me at 555-1234.
+-1 -1 0 1	On 12/25/93 we will celebrate.
+-1 -1 9 1	Hello world.
+-1 -1 9 1	This is a test!
+-1 -1 9 1	The quick brown fox jumps over the lazy dog.
+-1 -1 9 1	I have 3 apples and 25 oranges.
+-1 -1 9 1	It costs $4.99 today, or $1 tomorrow.
+-1 -1 9 1	He paid $1,234,567.89 for the house.
+-1 -1 9 1	Call me at 555-1234.
+-1 -1 9 1	On 12/25/93 we will celebrate.
+-1 -1 3 1	Hello world.
+-1 -1 3 1	This is a test!
+-1 -1 3 1	The quick brown fox jumps over the lazy dog.
+-1 -1 3 1	I have 3 apples and 25 oranges.
+-1 -1 3 1	It costs $4.99 today, or $1 tomorrow.
+-1 -1 3 1	He paid $1,234,567.89 for the house.
+-1 -1 3 1	Call me at 555-1234.
+-1 -1 3 1	On 12/25/93 we will celebrate.
+2 7 5 1	Hello world.
+2 7 5 1	This is a test!
+2 7 5 1	The quick brown fox jumps over the lazy dog.
+2 7 5 1	I have 3 apples and 25 oranges.
+2 7 5 1	It costs $4.99 today, or $1 tomorrow.
+2 7 5 1	He paid $1,234,567.89 for the house.
+2 7 5 1	Call me at 555-1234.
+2 7 5 1	On 12/25/93 we will celebrate.
+-1 -1 -1 0	999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999

@@ -1,0 +1,37 @@
+Hello world.
+This is a test!
+The quick brown fox jumps over the lazy dog.
+I have 3 apples and 25 oranges.
+It costs $4.99 today, or $1 tomorrow.
+He paid $1,234,567.89 for the house.
+Call me at 555-1234.
+On 12/25/93 we will celebrate.
+The date is 1/1/2000 or 7/4/1776.
+Dr. Smith lives on Main St. near Mt. Everest.
+She finished 1st, he was 2nd, and I came 3rd or 4th.
+The 21st century began in 2001.
+In 1993 Monologue was released.
+What time is it? It is 10:30.
+Wow! That's amazing!
+"Quoted text," she said.
+(Parenthetical remark) followed by text.
+The ratio is 3:1 and x=5.
+Temperature: -5 degrees, +10 degrees.
+100% of 50% is 50%.
+A & B are #1.
+Use the <<S9 fast mode >> now.
+Speak <<~h'EHl-OW>> raw.
+IBM and NASA and FBI.
+Supercalifragilisticexpialidocious.
+xyzzy plugh zork.
+CamelCaseWordsAreSplit here.
+It's the cat's toy, isn't it?
+Numbers like 0, 007, 1000000, 999999999999.
+The value is 3.14159 exactly.
+Jan 5 and Feb. 10, then Sept 3.
+Ellipsis... and more.
+Semicolons; colons: dashes - and slashes/backslashes\.
+e-mail @ example * 2 ^ 3 | pipe.
+Mr. and Mrs. Jones went to Washington D.C. on Tuesday.
+The year 1984 was famous; 2001 too.
+He said "hello" and "goodbye" twice.

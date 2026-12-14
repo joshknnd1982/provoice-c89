@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>ProVoice for NVDA</title></head>
+<body>
+<h1>ProVoice for NVDA</h1>
+<p>This add-on provides FirstByte ProVoice, the diphone speech synthesizer of
+Monologue for Windows. The engine is a portable C re-implementation that produces
+exactly the same audio as the original ProVoice 4.3. The voice recordings and the
+pronunciation dictionary are built into the add-on; nothing else needs to be installed.</p>
+<p>Select it under NVDA menu, Preferences, Settings, Speech, Change synthesizer:
+"ProVoice". English only, one male voice, 11025 Hz.</p>
+<h2>Voice settings</h2>
+<ul>
+<li><b>Rate</b>: 50 is the original default speed. Lower values go slower than the
+original's slowest setting; 100 is about a quarter faster than the original's fastest.</li>
+<li><b>Pitch</b>: 50 is the original default pitch.</li>
+<li><b>Inflection</b>: how much the intonation varies. 50 is the original intonation,
+0 is monotone and 100 makes the rises and falls three times as large.</li>
+<li><b>Volume</b>.</li>
+<li><b>Pause length</b>: the pauses at commas and between sentences, in percent of
+the original (100, the default). At 0 every pause is cut to 80 ms; short gaps inside
+words are never changed.</li>
+<li><b>Allow embedded commands</b> (off by default): when checked, text may contain
+ProVoice control sequences: <code>&lt;&lt;S9</code> (speed 0 to 9),
+<code>&lt;&lt;P2</code> (pitch 0 to 9), <code>&lt;&lt;~h'EHl-OW&gt;&gt;</code> (raw
+phonetics), ended by <code>&gt;&gt;</code>. As in the original engine, speed and pitch
+changes last until the end of the text NVDA is speaking. When unchecked, doubled angle
+brackets are separated, so documents and web pages cannot change the voice.</li>
+</ul>
+<p>All settings are also available in the synth settings ring.</p>
+<h2>Notes</h2>
+<ul>
+<li>Say all, and moving by word or line during say all, are supported: NVDA's index
+markers are reported at the exact position where each word starts, without changing
+the speech.</li>
+<li>Silence before and after what NVDA says is removed, so speech starts at once and
+the next item is not delayed (the original engine ended every utterance with about
+two thirds of a second of silence). Pauses NVDA asks for itself are kept.</li>
+<li>Text that NVDA sends in pieces (for example "Start" and "button") is spoken as one
+utterance, so the intonation is natural.</li>
+<li>Characters outside plain English text are reduced to their closest letters
+(accents are dropped); other scripts are not spoken.</li>
+</ul>
+<p>The add-on works with 32-bit NVDA (2023.1 to 2025.3) and 64-bit NVDA (2026.1 and
+later): it contains the engine compiled for both.</p>
+<p>The voice data, letter-to-sound rules and dictionary are First Byte's, copied
+unchanged from the original release.</p>
+</body></html>
