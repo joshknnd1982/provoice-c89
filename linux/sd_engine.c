@@ -76,9 +76,10 @@ static void say(const char *s)
 
 const char *const sdm_yes_no[] = { "no", "yes" };
 
-enum { O_ENDPAUSE, O_CAPITAL };
+enum { O_ENDPAUSE, O_RANGE, O_CAPITAL };
 static SdmOption common[] = {            /* those that every engine has */
     SDM_NUMBER("EndPause", "the silence after each message, in milliseconds; -1 leaves it to the engine", -1, 5000, 40),
+    SDM_NUMBER("PitchRange", "how lively the pitch is, for screen readers with no setting for it; it is added to theirs", -100, 100, 0),
     SDM_NUMBER("CapitalPitch", "how much higher a capital letter is, when a program asks for a sign and not for the word capital", 0, 50, 20),
     SDM_END };
 
@@ -88,7 +89,11 @@ static SdmOption *option(int i)          /* the engine's own first; NULL after t
     while (sdm_options[n].name) n++;
     if (i < n) return &sdm_options[i];
     i -= n;
-    return i < (int)(sizeof common / sizeof *common) - 1 && (sdm_has_pitch || i != O_CAPITAL) ? &common[i] : NULL;
+    for (n = 0; common[n].name; n++) {
+        if ((n == O_RANGE && !sdm_has_range) || (n == O_CAPITAL && !sdm_has_pitch)) continue;
+        if (!i--) return &common[n];
+    }
+    return NULL;
 }
 
 static SdmOption *find_option(const char *name)
@@ -185,6 +190,12 @@ static const char *conf_path(int which)
     if (which == 0) return module_conf;
     snprintf(path[which - 1], sizeof path[0], "%s/%s.conf", sdm_folder(which == 1), sdm_name);
     return path[which - 1];
+}
+
+static void add_range(SdmParams *p)
+{
+    p->range += common[O_RANGE].value / 2;
+    p->range = p->range < 0 ? 0 : p->range > 100 ? 100 : p->range;
 }
 
 /* Reads the settings when a file has changed; 1 when it did. */
@@ -775,6 +786,7 @@ static void *speaker(void *unused)
         pthread_mutex_unlock(&st_mx);
         say("701 BEGIN");
         if (read_settings()) sdm_configure();
+        add_range(&job.p);
         if (job.caps == C_ICON && !sdm_has_pitch && job.type != M_TEXT) job.caps = C_SPELL;
         if (job.type != M_TEXT && job.caps == C_ICON && isupper((unsigned char)job.data[0]) && !job.data[1]) {
             job.p.pitch += common[O_CAPITAL].value;
@@ -976,6 +988,7 @@ static int to_wav(int argc, char **argv)
         strcat(text, argv[k]);
         if (k + 1 < argc) strcat(text, " ");
     }
+    add_range(&p);
     speak(text, M_TEXT, &p, 0, 0, P_NONE);
     free(text);
     bytes = ftell(wav) - 44;

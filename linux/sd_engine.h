@@ -51,6 +51,7 @@ extern const int sdm_cut_at_marks;       /* 1: the engine can't say where in a t
 extern const char *const sdm_names;      /* signs that the engine reads aloud unasked, "*" for example; they
                                             are left out when the punctuation level does not ask for them,
                                             unless a text may hold the engine's own commands */
+extern const int sdm_has_range;          /* 0: the engine has no pitch range to set */
 extern const int sdm_has_pitch;          /* 0: the engine has one pitch, so a capital letter is never
                                             marked by a higher one, and the word capital is said */
 extern SdmOption sdm_options[];          /* ends with SDM_END */

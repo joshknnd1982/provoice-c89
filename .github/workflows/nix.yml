@@ -35,8 +35,23 @@ jobs:
             in (pkgs.callPackage ./package.nix { }).overrideAttrs { doCheck = false; }'
       - name: Try out the embedded commands (for now)
         run: |
-          for t in "One <<S9 two three>> four." "One <<P9 two three>> four." "<<S9 One two three four.>>" "One < two three four." "One two three four." "One S9 two three four."; do
-            for v in no yes; do ./quick/bin/sd_provoice --wav /tmp/x.wav -o EmbeddedCommands=$v "$t"; echo "TRY $v $(stat -c %s /tmp/x.wav) $(md5sum < /tmp/x.wav | cut -c1-6) $t"; done; done
+          cat > linux/try.py <<'END'
+          import os
+          from test_module import Module, COMMANDS, RICH
+          c = os.path.expanduser("~/.config/speech-voices/provoice.conf"); os.makedirs(os.path.dirname(c), exist_ok=True)
+          def write(t):
+              open(c + ".new", "w").write(t + "\n"); os.replace(c + ".new", c)
+          m = Module("./quick/bin/sd_provoice"); m.ask("INIT"); m.send("AUDIO"); m.reply(); m.send("audio_output_method=server", "."); m.reply()
+          t = COMMANDS["provoice"].replace("<", "&lt;")
+          def say(x, what):
+              r = m.speak(x); print("TRY", what, len(r["pcm"]), hash(r["pcm"].tobytes()) % 9999, r["events"], flush=True)
+          for before in ("nothing", RICH):
+              for conf in ("", "EmbeddedCommands yes", "", "\nEmbeddedCommands yes", "Pauses 0", ""):
+                  write(conf); say(t, repr(conf))
+              m.set(rate=0, pitch=0, volume=100, synthesis_voice="NULL", language="en-US", voice="male1", cap_let_recogn="none")
+              say(RICH, "rich")
+          END
+          python3 linux/try.py; rm linux/try.py
       - name: Measure how quickly it answers
         run: python3 linux/test_latency.py ./quick/bin/sd_provoice
       - name: Hear it through a real Speech Dispatcher

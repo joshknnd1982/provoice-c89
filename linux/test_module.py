@@ -246,8 +246,8 @@ def settings_tests(m, module):
         changed = [v for v, g in zip(values, got) if g != base]
         alive = all(len(g) > 2000 for g in got)
         check(f"setting {option}", alive and (len(changed) == len(values) or (first == "own" and changed)),
-              f"heard at {', '.join(changed) or 'none'} of {', '.join(values)}" + ("" if alive else
-              f"; samples {[len(g) // 2 for g in got]}"))
+              f"heard at {', '.join(changed) or 'none'} of {', '.join(values)}" + ("" if alive and changed else
+              f"; {len(base) // 2} samples before, then {[len(g) // 2 for g in got]}"))
     usual = ((RICH, False, 0), "")
     write("")
     check("settings put back", say(RICH) == same[usual])
