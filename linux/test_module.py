@@ -190,7 +190,8 @@ def settings_tests(m, module):
             who.send("AUDIO"); who.reply(); who.send("audio_output_method=server", "."); who.reply()
         who.set(rate=rate, pitch=0, volume=100, synthesis_voice="NULL", language="en-US", voice="male1",
                 cap_let_recogn="icon" if icon else "none")
-        text = text if icon else text.replace("&", "&amp;").replace("<", "&lt;")
+        # as Speech Dispatcher hands over a plain text
+        text = text if icon else "<speak>" + text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") + "</speak>"
         pcm = who.speak(text, "CHAR" if icon else "SPEAK")["pcm"].tobytes()
         if fresh:
             who.ask("QUIT")
