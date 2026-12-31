@@ -18,7 +18,11 @@ trouble() {
   ps -o pid,stat,wchan:20,args | head -30
   exit 1
 }
-done_() { for p in ${rec:-} ${sd:-} ${pulse:-}; do kill "$p" 2>/dev/null || true; done; rm -rf "$work"; }
+done_() {
+  for p in ${rec:-} ${sd:-} ${pulse:-}; do kill "$p" 2>/dev/null || true; done
+  wait 2>/dev/null || true               # they still write here while they close
+  rm -rf "$work" || true
+}
 trap done_ EXIT
 
 # the setup command puts the engine in the person's own folder, and removes it
