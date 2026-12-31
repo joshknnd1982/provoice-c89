@@ -9,9 +9,8 @@
 #   bin/provoice-settings  the engine's own settings
 # nixos-module.nix adds the voice for everybody on a computer.
 #
-# License: this repository gives no license for the engine, which was rebuilt
-# from a commercial program or carries data from one (README.md), so the
-# package says "unfree". The files in linux/ are under the MIT license.
+# License: the code is under the MIT license (LICENSE). The data that comes from
+# the original program is not (NOTICE), so the package says "unfree" as well.
 { lib, stdenv, python3, coreutils, pipewire }:
 
 stdenv.mkDerivation {
@@ -63,7 +62,7 @@ stdenv.mkDerivation {
   meta = {
     description = "First Byte ProVoice (Monologue for Windows), an American English voice, for Speech Dispatcher";
     homepage = "https://github.com/joshknnd1982/provoice-c89";
-    license = lib.licenses.unfree;
+    license = with lib.licenses; [ mit unfree ];
     platforms = [ "x86_64-linux" ];
     mainProgram = "provoice-say";
   };
