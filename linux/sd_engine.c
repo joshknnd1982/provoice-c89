@@ -8,16 +8,27 @@
  * END, STOP and PAUSE.
  *
  *   sd_NAME [config file]             what Speech Dispatcher runs
- *   sd_NAME --wav FILE [-v VOICE] [-r RATE] [-p PITCH] TEXT
+ *   sd_NAME --wav FILE [-v VOICE] [-r RATE] [-p PITCH] [-i RANGE] [-l VOLUME]
+ *           [-o SETTING=VALUE] TEXT
  *   sd_NAME --voices
+ *   sd_NAME --settings [--system] [SETTING [VALUE]]
+ *   sd_NAME --options                 the settings, one a line, for programs
+ *
+ * The engine's own settings are read from three files, a later one before an
+ * earlier one: the module's configuration file, /etc/speech-voices/NAME.conf
+ * and ~/.config/speech-voices/NAME.conf. They are looked at before every
+ * message, so a change needs no new start.
  */
 #define _GNU_SOURCE
 #include <ctype.h>
+#include <errno.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include "sd_engine.h"
 
 #ifndef SDM_DATADIR
@@ -31,13 +42,15 @@ static int busy, closing;
 static volatile int stopping;            /* 1 stop, 2 pause */
 
 enum { M_TEXT, M_CHAR, M_KEY, M_ICON };
-static struct { char *data; int type; SdmParams p; int spell, caps; } job;
+enum { P_NONE, P_SOME, P_MOST, P_ALL };  /* punctuation */
+enum { C_NONE, C_SPELL, C_ICON };        /* capital letters */
+static struct { char *data; int type; SdmParams p; int spell, caps, punct; } job;
 
 static struct {
-    int rate, pitch, volume;             /* -100..100, as the server gives them */
+    int rate, pitch, volume, range;      /* -100..100, as the server gives them */
     char synth_voice[128], lang[32], type[32];
-    int spell, caps;
-} set = { 0, 0, 100, "", "", "", 0, 0 };
+    int spell, caps, punct;
+} set = { 0, 0, 100, 0, "", "", "", 0, 0, 0 };
 
 /* the message being spoken */
 static char **marks;                     /* names; a mark's id is its index */
@@ -59,6 +72,156 @@ static void say(const char *s)
     pthread_mutex_unlock(&out_mx);
 }
 
+/* --------------------------------------------------------------- settings */
+
+const char *const sdm_yes_no[] = { "no", "yes" };
+
+enum { O_ENDPAUSE, O_CAPITAL };
+static SdmOption common[] = {            /* those that every engine has */
+    SDM_NUMBER("EndPause", "the silence after each message, in milliseconds; -1 leaves it to the engine", -1, 5000, 40),
+    SDM_NUMBER("CapitalPitch", "how much higher a capital letter is, when a program asks for a sign and not for the word capital", 0, 50, 20),
+    SDM_END };
+
+static SdmOption *option(int i)          /* the engine's own first; NULL after the last */
+{
+    int n = 0;
+    while (sdm_options[n].name) n++;
+    if (i < n) return &sdm_options[i];
+    i -= n;
+    return i < (int)(sizeof common / sizeof *common) - 1 ? &common[i] : NULL;
+}
+
+static SdmOption *find_option(const char *name)
+{
+    int i;
+    SdmOption *o;
+    for (i = 0; (o = option(i)); i++) if (!strcasecmp(o->name, name)) return o;
+    return NULL;
+}
+
+const char *sdm_folder(int everybody)
+{
+    static char own[SDM_FILE];
+    const char *x = getenv("XDG_CONFIG_HOME"), *h = getenv("HOME");
+    if (everybody) return "/etc/speech-voices";
+    if (x && *x == '/') snprintf(own, sizeof own, "%s/speech-voices", x);
+    else snprintf(own, sizeof own, "%s/.config/speech-voices", h ? h : "");
+    return own;
+}
+
+char *sdm_read_file(const char *path, long *size)
+{
+    FILE *f = fopen(path, "rb");
+    char *b = NULL;
+    long n = 0, cap = 0;
+    size_t got;
+    if (!f) return NULL;
+    do {
+        if (n + 65536 > cap) b = need(realloc(b, (size_t)(cap = cap * 2 + 65537)));
+        got = fread(b + n, 1, 65536, f);
+        n += (long)got;
+    } while (got);
+    fclose(f);
+    b[n] = 0;
+    if (size) *size = n;
+    return b;
+}
+
+/* "VALUE" for the option; what is wrong with it goes to err. 0, or -1. */
+static int parse_value(const SdmOption *o, const char *text, int *value, char *err, size_t size)
+{
+    char *end;
+    long v;
+    int i;
+    if (!strcasecmp(text, "default") || (o->def == SDM_OWN && !strcasecmp(text, "own"))) { *value = o->def; return 0; }
+    if (o->words) {
+        for (i = 0; i <= o->max - o->min; i++) if (!strcasecmp(text, o->words[i])) { *value = o->min + i; return 0; }
+        if (o->words == sdm_yes_no) {
+            if (!strcasecmp(text, "on") || !strcasecmp(text, "true")) { *value = 1; return 0; }
+            if (!strcasecmp(text, "off") || !strcasecmp(text, "false")) { *value = 0; return 0; }
+        }
+    }
+    v = strtol(text, &end, 10);
+    if (*text && !*end && v >= o->min && v <= o->max) { *value = (int)v; return 0; }
+    if (o->words) {
+        size_t n = (size_t)snprintf(err, size, "%s can be", o->name);
+        for (i = 0; i <= o->max - o->min && n < size; i++)
+            n += (size_t)snprintf(err + n, size - n, "%s %s", i ? (i == o->max - o->min ? " or" : ",") : "", o->words[i]);
+    } else
+        snprintf(err, size, "%s can be a number from %d to %d", o->name, o->min, o->max);
+    return -1;
+}
+
+static int split_line(char *l, char **name, char **value)       /* "Name value" or "Name = value" */
+{
+    char *e;
+    while (isspace((unsigned char)*l)) l++;
+    if (!*l || *l == '#') return 0;
+    *name = l;
+    while (*l && !isspace((unsigned char)*l) && *l != '=') l++;
+    e = l;
+    while (isspace((unsigned char)*l) || *l == '=') l++;
+    *e = 0;
+    *value = l;
+    e = l + strlen(l);
+    while (e > l && isspace((unsigned char)e[-1])) *--e = 0;
+    if (e - l >= 2 && *l == '"' && e[-1] == '"') { e[-1] = 0; ++*value; }
+    return 1;
+}
+
+static void set_file(SdmOption *o, const char *v)
+{
+    const char *h = getenv("HOME");
+    if (!strcasecmp(v, "none") || !strcasecmp(v, "default")) v = "";
+    if (!strncmp(v, "~/", 2) && h) snprintf(o->file, SDM_FILE, "%s/%s", h, v + 2);
+    else snprintf(o->file, SDM_FILE, "%s", v);
+}
+
+static const char *module_conf;          /* argv[1] */
+
+static const char *conf_path(int which)
+{
+    static char path[2][SDM_FILE + 64];
+    if (which == 0) return module_conf;
+    snprintf(path[which - 1], sizeof path[0], "%s/%s.conf", sdm_folder(which == 1), sdm_name);
+    return path[which - 1];
+}
+
+/* Reads the settings when a file has changed; 1 when it did. */
+static int read_settings(void)
+{
+    static struct { long long sec, nsec, size, ino; } seen[3];
+    static int before;
+    int i, changed = !before;
+    SdmOption *o;
+    before = 1;
+    for (i = 0; i < 3; i++) {
+        const char *path = conf_path(i);
+        struct stat st;
+        long long sec = 0, nsec = 0, size = -1, ino = 0;
+        if (path && !stat(path, &st)) {
+            sec = st.st_mtim.tv_sec; nsec = st.st_mtim.tv_nsec; size = st.st_size; ino = (long long)st.st_ino;
+        }
+        if (sec != seen[i].sec || nsec != seen[i].nsec || size != seen[i].size || ino != seen[i].ino) changed = 1;
+        seen[i].sec = sec; seen[i].nsec = nsec; seen[i].size = size; seen[i].ino = ino;
+    }
+    if (!changed) return 0;
+    for (i = 0; (o = option(i)); i++) { o->value = o->def; if (o->file) *o->file = 0; }
+    for (i = 0; i < 3; i++) {
+        const char *path = conf_path(i);
+        char *b = path ? sdm_read_file(path, NULL) : NULL, *l, *save = NULL, *name, *value, err[512];
+        for (l = b ? strtok_r(b, "\n", &save) : NULL; l; l = strtok_r(NULL, "\n", &save)) {
+            if (!split_line(l, &name, &value)) continue;
+            o = find_option(name);
+            if (!o) fprintf(stderr, "sd_%s: %s: there is no setting called %s\n", sdm_name, path, name);
+            else if (o->file) set_file(o, value);
+            else if (parse_value(o, value, &o->value, err, sizeof err)) fprintf(stderr, "sd_%s: %s: %s\n", sdm_name, path, err);
+        }
+        free(b);
+    }
+    return 1;
+}
+
 /* ------------------------------------------------------------------ sound */
 
 static void send_audio(const short *pcm, int count)
@@ -70,17 +233,19 @@ static void send_audio(const short *pcm, int count)
     printf("705-bits=16\n705-num_channels=1\n705-sample_rate=%d\n705-num_samples=%d\n"
            "705-big_endian=%d\n705-AUDIO%c", sdm_rate(), count, *(const char *)&one ? 0 : 1, 0);
     for (i = 0; i < n; i++) {
-        if (b[i] == '\n' || b[i] == 0x7d) { putchar(0x7d); putchar(b[i] ^ 0x20); }
-        else putchar(b[i]);
+        if (b[i] == '\n' || b[i] == 0x7d) { putchar_unlocked(0x7d); putchar_unlocked(b[i] ^ 0x20); }
+        else putchar_unlocked(b[i]);
     }
     fputs("\n705 AUDIO\n", stdout);
     fflush(stdout);
     pthread_mutex_unlock(&out_mx);
 }
 
+/* The first blocks of a message are small, so that it is heard at once. */
 #define BLOCK 2048
+#define FIRST_BLOCK 256
 static short block[BLOCK];
-static int nblock;
+static int nblock, limit;
 
 static void flush_block(void)
 {
@@ -91,27 +256,90 @@ static void flush_block(void)
     nblock = 0;
 }
 
+static void push(const short *pcm, long n)
+{
+    while (n > 0 && !stopping) {
+        int k = limit - nblock < n ? limit - nblock : (int)n;
+        memcpy(block + nblock, pcm, (size_t)k * 2);
+        nblock += k; pcm += k; n -= k;
+        if (nblock == limit) { flush_block(); if (limit < BLOCK) limit *= 2; }
+    }
+}
+
+/* Silence before the first sound of a message is not sent: a listener would
+ * only wait for it. Silence after a sound is held back until the next sound,
+ * so that at the end of the message it can be cut to EndPause. Marks in it
+ * keep their places. */
+static int heard, quiet;                 /* a sound has come; the loudest silence */
+static struct { short *pcm; long n, cap; struct { long at; int id; } *marks; int nmarks, capmarks; } held;
+
+static void hold(const short *pcm, long n)       /* pcm NULL: n samples of nothing */
+{
+    if (held.n + n > held.cap)
+        held.pcm = need(realloc(held.pcm, (size_t)(held.cap = (held.n + n) * 2) * 2));
+    if (pcm) memcpy(held.pcm + held.n, pcm, (size_t)n * 2);
+    else memset(held.pcm + held.n, 0, (size_t)n * 2);
+    held.n += n;
+}
+
+static void report(int id)
+{
+    flush_block();
+    if (!marks[id]) return;
+    if (!wav && !stopping) {
+        pthread_mutex_lock(&out_mx);
+        printf("700-%s\n700 INDEX MARK\n", marks[id]);
+        fflush(stdout);
+        pthread_mutex_unlock(&out_mx);
+    }
+    free(marks[id]);                     /* each is reported once */
+    marks[id] = NULL;
+}
+
+static void let_go(long keep)            /* the held silence, at most keep samples of it; -1: all */
+{
+    long at = 0, n = keep >= 0 && keep < held.n ? keep : held.n;
+    int i;
+    for (i = 0; i < held.nmarks; i++) {
+        long to = held.marks[i].at < n ? held.marks[i].at : n;
+        if (to > at) { push(held.pcm + at, to - at); at = to; }
+        report(held.marks[i].id);
+    }
+    if (n > at) push(held.pcm + at, n - at);
+    held.n = 0;
+    held.nmarks = 0;
+}
+
+static int loud(short x) { return x > quiet || x < -quiet; }
+
 int sdm_out(void *user, const short *pcm, int count, int mark)
 {
     (void)user;
     if (stopping) return 1;
     if (count > 0) {
-        while (count > 0) {
-            int n = BLOCK - nblock < count ? BLOCK - nblock : count;
-            memcpy(block + nblock, pcm, (size_t)n * 2);
-            nblock += n; pcm += n; count -= n;
-            if (nblock == BLOCK) flush_block();
+        int a = 0, b = count;
+        if (!heard) {
+            while (a < count && !loud(pcm[a])) a++;
+            if (a == count) return 0;
+            a -= a < sdm_rate() / 250 ? a : sdm_rate() / 250;     /* 4 ms of the way in */
+            heard = 1;
         }
+        while (b > a && !loud(pcm[b - 1])) b--;
+        if (b > a) { let_go(-1); push(pcm + a, b - a); }
+        if (count > b) hold(pcm + b, count - b);
     } else if (mark >= 0 && mark < nmarks && marks[mark]) {
-        flush_block();
-        if (!wav && !stopping) {
-            pthread_mutex_lock(&out_mx);
-            printf("700-%s\n700 INDEX MARK\n", marks[mark]);
-            fflush(stdout);
-            pthread_mutex_unlock(&out_mx);
-        }
-        free(marks[mark]);               /* each is reported once */
-        marks[mark] = NULL;
+        if (marks[mark][0] == '\1') {    /* <break time="..."/> */
+            long ms = atol(marks[mark] + 1);
+            free(marks[mark]);
+            marks[mark] = NULL;
+            if (heard) hold(NULL, ms * sdm_rate() / 1000);
+        } else if (held.n) {
+            if (held.nmarks == held.capmarks)
+                held.marks = need(realloc(held.marks, (size_t)(held.capmarks = held.capmarks * 2 + 16) * sizeof *held.marks));
+            held.marks[held.nmarks].at = held.n;
+            held.marks[held.nmarks++].id = mark;
+        } else
+            report(mark);
     }
     return stopping != 0;
 }
@@ -133,7 +361,7 @@ int sdm_out_spread(const short *pcm, long count, int textlen,
 
 /* ------------------------------------------------------------------- text */
 
-typedef struct { char *s; int len, cap; int *offs, *ids; int n, capn; } Text;
+typedef struct { char *s; int len, cap; int *offs, *ids; int n, capn, punct, caps; } Text;
 
 static void put(Text *t, const char *s, int n)
 {
@@ -222,6 +450,29 @@ static int utf8(const char *s, unsigned *c)
     return n;
 }
 
+/* names of single characters an engine would pass over in silence */
+static const char *char_name(const char *s)
+{
+    static const char *const names[] = {
+        " ", "space", "\t", "tab", "\n", "new line", "!", "exclamation mark", "\"", "quote",
+        "#", "number sign", "$", "dollar", "%", "percent", "&", "and", "'", "apostrophe",
+        "(", "left paren", ")", "right paren", "*", "star", "+", "plus", ",", "comma",
+        "-", "dash", ".", "dot", "/", "slash", ":", "colon", ";", "semicolon", "<", "less than",
+        "=", "equals", ">", "greater than", "?", "question mark", "@", "at", "[", "left bracket",
+        "\\", "backslash", "]", "right bracket", "^", "caret", "_", "underscore", "`", "grave",
+        "{", "left brace", "|", "vertical bar", "}", "right brace", "~", "tilde", NULL };
+    int i;
+    for (i = 0; names[i]; i += 2) if (!strcmp(names[i], s)) return names[i + 1];
+    return NULL;
+}
+
+static int is_named(int c, int level)    /* is this sign read out at this punctuation level? */
+{
+    if (level >= P_SOME && strchr("#$%&*+/<=>@\\^_|~{}[]", c)) return 1;
+    if (level >= P_MOST && strchr("()\"-:;`", c)) return 1;
+    return level >= P_ALL && strchr(".,!?'", c);
+}
+
 static void put_utf8(Text *t, const char *s, int len, int spell)
 {
     int i = 0;
@@ -229,11 +480,23 @@ static void put_utf8(Text *t, const char *s, int len, int spell)
         unsigned c;
         int n = utf8(s + i, &c);
         char one[2];
-        if (n == 1 && (unsigned char)s[i] >= 0x80) {   /* not UTF-8 */
+        if (n == 1 && c < 0x80 && ispunct((int)c) && is_named((int)c, t->punct)) {
+            const char *name;
+            one[0] = (char)c; one[1] = 0;
+            name = char_name(one);
+            put(t, " ", 1);
+            put(t, name, (int)strlen(name));
+            /* a sign that ends a phrase still ends it */
+            if (strchr(".,;:!?", (int)c) && (i + 1 >= len || isspace((unsigned char)s[i + 1]))) put(t, one, 1);
+            put(t, " ", 1);
+        } else if (n == 1 && (unsigned char)s[i] >= 0x80) {   /* not UTF-8 */
             one[0] = (char)(0xc0 | (c >> 6)); one[1] = (char)(0x80 | (c & 0x3f));
             put_char(t, c, one, 2);
-        } else
+        } else {
+            if (t->caps == C_SPELL && c < 0x80 && isupper((int)c) && (spell || !i || !isalpha((unsigned char)s[i - 1])))
+                put(t, " capital ", 9);
             put_char(t, c, s + i, n);
+        }
         if (spell) put(t, " ", 1);
         i += n;
     }
@@ -281,6 +544,14 @@ static void put_ssml(Text *t, const char *s, int spell)
                     const char *q = strchr(a + 6, a[5]);
                     if (q && q < end) put_mark(t, a + 6, (int)(q - a - 6));
                 }
+            } else if (!strncmp(s, "<break", 6) && strstr(s, "time=") && strstr(s, "time=") < end) {
+                const char *a = strstr(s, "time=") + 6;
+                char *unit, ms[24];
+                double v = strtod(a, &unit);
+                if (*unit == 's') v *= 1000;
+                snprintf(ms, sizeof ms, "\1%d", v < 0 ? 0 : v > 60000 ? 60000 : (int)v);
+                put(t, " ", 1);
+                put_mark(t, ms, (int)strlen(ms));
             } else if (!strncmp(s, "<p", 2) || !strncmp(s, "</p", 3) || !strncmp(s, "<break", 6)
                        || !strncmp(s, "</s>", 4))
                 put(t, " ", 1);
@@ -298,29 +569,13 @@ static void put_ssml(Text *t, const char *s, int spell)
     }
 }
 
-/* names of single characters an engine would pass over in silence */
-static const char *char_name(const char *s)
-{
-    static const char *const names[] = {
-        " ", "space", "\t", "tab", "\n", "new line", "!", "exclamation mark", "\"", "quote",
-        "#", "number sign", "$", "dollar", "%", "percent", "&", "and", "'", "apostrophe",
-        "(", "left paren", ")", "right paren", "*", "star", "+", "plus", ",", "comma",
-        "-", "dash", ".", "dot", "/", "slash", ":", "colon", ";", "semicolon", "<", "less than",
-        "=", "equals", ">", "greater than", "?", "question mark", "@", "at", "[", "left bracket",
-        "\\", "backslash", "]", "right bracket", "^", "caret", "_", "underscore", "`", "grave",
-        "{", "left brace", "|", "vertical bar", "}", "right brace", "~", "tilde", NULL };
-    int i;
-    for (i = 0; names[i]; i += 2) if (!strcmp(names[i], s)) return names[i + 1];
-    return NULL;
-}
-
 static void put_one(Text *t, const char *s, int caps)     /* one character */
 {
     const char *n = char_name(s);
     if (n) { put(t, n, (int)strlen(n)); return; }
     if (s[0] && !s[1] && isalpha((unsigned char)s[0])) {
         char u = (char)toupper((unsigned char)s[0]);
-        if (caps && isupper((unsigned char)s[0])) put(t, "capital ", 8);
+        if (caps == C_SPELL && isupper((unsigned char)s[0])) put(t, "capital ", 8);
         put(t, &u, 1);                   /* "a" alone would be the word */
         return;
     }
@@ -376,26 +631,35 @@ static int piece(const char *s, int a, int len, int max)
     return len;
 }
 
-static void speak(char *data, int type, const SdmParams *p, int spell, int caps)
+static void speak(char *data, int type, const SdmParams *p, int spell, int caps, int punct)
 {
     Text t = { 0 };
     int a = 0, m = 0, i;
     nmarks = 0;
     nblock = 0;
+    limit = FIRST_BLOCK;
+    heard = 0;
+    held.n = 0;
+    held.nmarks = 0;
+    quiet = 300 * p->volume / 100;
+    if (quiet < 8) quiet = 8;
+    if (type == M_TEXT) { t.punct = spell ? P_ALL : punct; t.caps = caps; }
     put(&t, "", 0);
     make_text(&t, data, type, spell, caps);
     while (a < t.len && !stopping) {
         int b = piece(t.s, a, t.len, sdm_max_chunk), first = m, sound = 0;
-        char keep = t.s[b];
+        char keep;
+        for (i = m; sdm_cut_at_marks && i < t.n && t.offs[i] < b; i++) {
+            int e = t.offs[i];
+            while (e > a && strchr(" \"')", t.s[e - 1])) e--;
+            if (e > a && strchr(".!?:;", t.s[e - 1])) { b = t.offs[i]; break; }
+        }
+        keep = t.s[b];
         while (m < t.n && (t.offs[m] < b || b == t.len)) t.offs[m++] -= a;
         for (i = a; i < b; i++) if (isalnum((unsigned char)t.s[i]) || (unsigned char)t.s[i] >= 0x80) sound = 1;
         t.s[b] = 0;
         if (sound) {
-            if (a > 0 && sdm_gap_ms > 0) {
-                static const short quiet[256];
-                int g = (int)((long)sdm_gap_ms * sdm_rate() / 1000);
-                for (; g > 0; g -= 256) sdm_out(NULL, quiet, g < 256 ? g : 256, -1);
-            }
+            if (heard && sdm_gap_ms > 0) hold(NULL, (long)sdm_gap_ms * sdm_rate() / 1000);
             sdm_speak(t.s + a, p, t.offs + first, t.ids + first, m - first);
         }
         /* marks the engine did not reach (nothing after them, or it failed) */
@@ -404,6 +668,11 @@ static void speak(char *data, int type, const SdmParams *p, int spell, int caps)
         a = b;
     }
     for (i = 0; i < t.n && !stopping; i++) sdm_out(NULL, NULL, 0, t.ids[i]);
+    if (!stopping && heard && common[O_ENDPAUSE].value >= 0) {
+        long end = (long)common[O_ENDPAUSE].value * sdm_rate() / 1000;
+        if (held.n < end) hold(NULL, end - held.n);
+        let_go(end);
+    } else if (!stopping) let_go(-1);
     flush_block();
     for (i = 0; i < nmarks; i++) { free(marks[i]); marks[i] = NULL; }
     free(t.s); free(t.offs); free(t.ids);
@@ -483,7 +752,12 @@ static void *speaker(void *unused)
         if (closing) break;
         pthread_mutex_unlock(&st_mx);
         say("701 BEGIN");
-        speak(job.data, job.type, &job.p, job.spell, job.caps);
+        if (read_settings()) sdm_configure();
+        if (job.type != M_TEXT && job.caps == C_ICON && isupper((unsigned char)job.data[0]) && !job.data[1]) {
+            job.p.pitch += common[O_CAPITAL].value;
+            if (job.p.pitch > 100) job.p.pitch = 100;
+        }
+        speak(job.data, job.type, &job.p, job.spell, job.caps, job.punct);
         free(job.data);
         job.data = NULL;
         pthread_mutex_lock(&st_mx);
@@ -523,8 +797,10 @@ static int cmd_speak(int type)
     job.p.rate = percent(set.rate);
     job.p.pitch = percent(set.pitch);
     job.p.volume = percent(set.volume);
+    job.p.range = percent(set.range);
     job.spell = set.spell;
     job.caps = set.caps;
+    job.punct = set.punct;
     stopping = 0;
     say("200 OK SPEAKING");
     busy = 1;
@@ -550,8 +826,11 @@ static int set_var(const char *var, const char *val)
     else if (!strcmp(var, "language")) snprintf(set.lang, sizeof set.lang, "%s", none ? "" : val);
     else if (!strcmp(var, "synthesis_voice")) snprintf(set.synth_voice, sizeof set.synth_voice, "%s", none ? "" : val);
     else if (!strcmp(var, "spelling_mode")) set.spell = !strcmp(val, "on");
-    else if (!strcmp(var, "cap_let_recogn")) set.caps = !none;
-    else if (strcmp(var, "pitch_range") && strcmp(var, "punctuation_mode")) return -1;
+    else if (!strcmp(var, "cap_let_recogn")) set.caps = !strcmp(val, "spell") ? C_SPELL : !strcmp(val, "icon") ? C_ICON : C_NONE;
+    else if (!strcmp(var, "pitch_range")) set.range = atoi(val);
+    else if (!strcmp(var, "punctuation_mode"))
+        set.punct = !strcmp(val, "some") ? P_SOME : !strcmp(val, "most") ? P_MOST : !strcmp(val, "all") ? P_ALL : P_NONE;
+    else return -1;
     return 0;
 }
 
@@ -589,6 +868,8 @@ static int serve(void)
         fflush(stdout);
         return 1;
     }
+    read_settings();
+    sdm_configure();
     printf("299-%s is ready.\n299 OK LOADED SUCCESSFULLY\n", sdm_name);
     fflush(stdout);
     if (pthread_create(&th, NULL, speaker, NULL)) return 1;
@@ -628,24 +909,36 @@ static void le(FILE *f, unsigned long v, int n) { while (n--) { fputc((int)(v & 
 static int to_wav(int argc, char **argv)
 {
     char err[256] = "the engine did not start";
-    SdmParams p = { 0, 50, 50, 100 };
+    SdmParams p = { 0, 50, 50, 100, 50 };
     long bytes;
     int i = 3, k;
     size_t len;
     char *text;
+    read_settings();
     for (; i + 1 < argc && argv[i][0] == '-' && argv[i][1] && !argv[i][2]; i += 2) {
         if (argv[i][1] == 'v') {
             snprintf(set.synth_voice, sizeof set.synth_voice, "%s", argv[i + 1]);
             p.voice = pick_voice();
         } else if (argv[i][1] == 'r') p.rate = percent(atoi(argv[i + 1]));
         else if (argv[i][1] == 'p') p.pitch = percent(atoi(argv[i + 1]));
+        else if (argv[i][1] == 'i') p.range = percent(atoi(argv[i + 1]));
+        else if (argv[i][1] == 'l') p.volume = percent(atoi(argv[i + 1]));
+        else if (argv[i][1] == 'o') {    /* a setting for this text alone */
+            char *l = need(strdup(argv[i + 1])), *name, *value, e[512];
+            SdmOption *o = split_line(l, &name, &value) ? find_option(name) : NULL;
+            if (!o) { fprintf(stderr, "sd_%s: there is no setting called %s\n", sdm_name, argv[i + 1]); return 2; }
+            if (o->file) set_file(o, value);
+            else if (parse_value(o, value, &o->value, e, sizeof e)) { fprintf(stderr, "sd_%s: %s\n", sdm_name, e); return 2; }
+            free(l);
+        }
         else break;
     }
-    if (i >= argc) { fprintf(stderr, "usage: sd_%s --wav FILE [-v VOICE] [-r RATE] [-p PITCH] TEXT\n", sdm_name); return 2; }
+    if (i >= argc) { fprintf(stderr, "usage: sd_%s --wav FILE [-v VOICE] [-r RATE] [-p PITCH] [-i RANGE] [-l VOLUME] [-o SETTING=VALUE] TEXT\n", sdm_name); return 2; }
     if (sdm_open(getenv("SDM_DATADIR") ? getenv("SDM_DATADIR") : SDM_DATADIR, err, sizeof err)) {
         fprintf(stderr, "sd_%s: %s\n", sdm_name, err);
         return 1;
     }
+    sdm_configure();
     wav = fopen(argv[2], "wb");
     if (!wav) { perror(argv[2]); return 1; }
     fwrite("RIFF\0\0\0\0WAVEfmt ", 1, 16, wav);
@@ -660,7 +953,7 @@ static int to_wav(int argc, char **argv)
         strcat(text, argv[k]);
         if (k + 1 < argc) strcat(text, " ");
     }
-    speak(text, M_TEXT, &p, 0, 0);
+    speak(text, M_TEXT, &p, 0, 0, P_NONE);
     free(text);
     bytes = ftell(wav) - 44;
     fseek(wav, 4, SEEK_SET); le(wav, (unsigned long)bytes + 36, 4);
@@ -669,8 +962,105 @@ static int to_wav(int argc, char **argv)
     return bytes > 0 ? 0 : 1;
 }
 
+static void tell(const SdmOption *o)     /* one line about one setting */
+{
+    int i;
+    printf("%s is ", o->name);
+    if (o->file) { printf("%s. It is %s.\n", *o->file ? o->file : "not set", o->about); return; }
+    if (o->value == SDM_OWN) printf("each voice's own");
+    else if (o->words) printf("%s", o->words[o->value - o->min]);
+    else printf("%d", o->value);
+    printf(". It is %s: ", o->about);
+    if (o->words) for (i = 0; i <= o->max - o->min; i++) printf("%s%s", i ? (i == o->max - o->min ? " or " : ", ") : "", o->words[i]);
+    else printf("%d to %d", o->min, o->max);
+    if (o->def == SDM_OWN) puts(", or default for each voice's own.");
+    else if (o->words) printf("; %s at first.\n", o->words[o->def - o->min]);
+    else printf("; %d at first.\n", o->def);
+}
+
+/* Changes one line of a settings file, or takes it out (value NULL; name NULL: all). */
+static int change_file(const char *path, const char *name, const char *value)
+{
+    char *b = sdm_read_file(path, NULL), *l, *save = NULL, tmp[SDM_FILE + 80], dir[SDM_FILE + 80], *n, *v;
+    FILE *f;
+    snprintf(dir, sizeof dir, "%s", path);
+    for (l = dir + 1; (l = strchr(l, '/')); l++) { *l = 0; mkdir(dir, 0755); *l = '/'; }
+    snprintf(tmp, sizeof tmp, "%s.new", path);
+    f = fopen(tmp, "w");
+    if (!f) { fprintf(stderr, "%s could not be written: %s\n", path, strerror(errno)); free(b); return 1; }
+    if (!b) fprintf(f, "# Settings of the %s voice. %s-settings lists them all.\n", sdm_name, sdm_name);
+    for (l = b ? strtok_r(b, "\n", &save) : NULL; l; l = strtok_r(NULL, "\n", &save)) {
+        char *copy = need(strdup(l));
+        if (!split_line(copy, &n, &v) || (name && strcasecmp(n, name))) fprintf(f, "%s\n", l);
+        free(copy);
+    }
+    if (name && value) fprintf(f, "%s %s\n", name, value);
+    free(b);
+    if (fclose(f) || rename(tmp, path)) { fprintf(stderr, "%s could not be written: %s\n", path, strerror(errno)); return 1; }
+    return 0;
+}
+
+static int list_options(void)            /* for programs: name, kind, least, most, default, words */
+{
+    int i, k;
+    SdmOption *o;
+    for (i = 0; (o = option(i)); i++) {
+        printf("%s\t%s\t%d\t%d\t", o->name, o->file ? "file" : o->words ? "words" : "number", o->min, o->max);
+        if (o->def == SDM_OWN) printf("own"); else printf("%d", o->def);
+        putchar('\t');
+        for (k = 0; o->words && k <= o->max - o->min; k++) printf("%s%s", k ? "," : "", o->words[k]);
+        putchar('\n');
+    }
+    return 0;
+}
+
+static int settings(int argc, char **argv)
+{
+    int i = 2, everybody = 0, k, v;
+    char value[SDM_FILE] = "", err[512];
+    SdmOption *o;
+    if (i < argc && !strcmp(argv[i], "--system")) { everybody = 1; i++; }
+    if (i < argc && (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h"))) {
+        printf("%s-settings                    lists the settings and what they are now\n"
+               "%s-settings SETTING            tells about one\n"
+               "%s-settings SETTING VALUE      changes it; it is heard from the next message on\n"
+               "%s-settings SETTING default    puts it back\n"
+               "%s-settings --reset            puts all of them back\n"
+               "With --system as the first word, for everybody on this computer (it needs sudo).\n",
+               sdm_name, sdm_name, sdm_name, sdm_name, sdm_name);
+        return 0;
+    }
+    if (i < argc && !strcmp(argv[i], "--reset")) {
+        if (change_file(conf_path(everybody ? 1 : 2), NULL, NULL)) return 1;
+        puts("Every setting is back to what it was at first.");
+        return 0;
+    }
+    read_settings();
+    if (i == argc) { for (k = 0; (o = option(k)); k++) tell(o); return 0; }
+    o = find_option(argv[i]);
+    if (!o) { fprintf(stderr, "There is no setting called %s. %s-settings lists them.\n", argv[i], sdm_name); return 2; }
+    if (i + 1 == argc) { tell(o); return 0; }
+    for (k = i + 1; k < argc; k++) {
+        size_t n = strlen(value);
+        snprintf(value + n, sizeof value - n, "%s%s", k > i + 1 ? " " : "", argv[k]);
+    }
+    if (o->file) {
+        char full[4096];
+        if (strcasecmp(value, "none") && strcasecmp(value, "default")) {
+            if (!realpath(value, full)) { fprintf(stderr, "%s: %s\n", value, strerror(errno)); return 2; }
+            snprintf(value, sizeof value, "%s", full);
+        }
+    } else if (parse_value(o, value, &v, err, sizeof err)) { fprintf(stderr, "%s.\n", err); return 2; }
+    if (change_file(conf_path(everybody ? 1 : 2), o->name, strcasecmp(value, "default") ? value : NULL)) return 1;
+    read_settings();
+    tell(o);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc > 1 && !strcmp(argv[1], "--settings")) return settings(argc, argv);
+    if (argc > 1 && !strcmp(argv[1], "--options")) return list_options();
     if (argc > 2 && !strcmp(argv[1], "--wav")) return to_wav(argc, argv);
     if (argc > 1 && !strcmp(argv[1], "--voices")) {
         int n, i;
@@ -678,5 +1068,6 @@ int main(int argc, char **argv)
         for (i = 0; i < n; i++) printf("%s, %s\n", v[i].name, v[i].lang);
         return 0;
     }
+    if (argc > 1) module_conf = argv[1];
     return serve();
 }

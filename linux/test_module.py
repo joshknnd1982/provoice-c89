@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 """test_module.py MODULE: runs a Speech Dispatcher module the way the server
-does and checks its answers, its events and that it really makes sound."""
-import array, queue, re, subprocess, sys, threading, time
+does and checks its answers, its events, that it really makes sound, that every
+voice and language speaks and that every setting really changes something."""
+import array, os, queue, re, subprocess, sys, tempfile, threading, time
+
+HOME = tempfile.mkdtemp(prefix="voice-test-")       # so that nobody's own settings are used or changed
+os.environ.update(HOME=HOME, XDG_CONFIG_HOME=HOME + "/.config")
 
 failed = []
 
@@ -85,76 +89,230 @@ def loud(pcm):
     return max((abs(x) for x in pcm), default=0)
 
 
-m = Module(sys.argv[1])
-check("starts", "299 OK LOADED" in m.ask("INIT"))
-m.send("AUDIO"); m.reply(); m.send("audio_output_method=pulse", ".")
-check("refuses to play the sound itself", m.reply()[-1].startswith(b"303"))
-m.send("AUDIO"); m.reply(); m.send("audio_output_method=server", ".")
-check("gives its sound to the server", m.reply()[-1].startswith(b"203"))
-m.send("LOGLEVEL"); m.reply(); m.send("log_level=3", ".")
-check("takes a log level", m.reply()[-1].startswith(b"203"))
-voices = [v[4:].split("\t") for v in m.ask("LIST VOICES").splitlines() if v.startswith("200-")]
-check("lists its voices", voices and all(len(v) == 3 for v in voices), f"{len(voices)}")
-check("takes settings", m.set(rate=0, pitch=0, volume=100, voice="male1", language="en-US",
-                              synthesis_voice="NULL", punctuation_mode="none", spelling_mode="off",
-                              cap_let_recogn="none", pitch_range=0).startswith("203"))
+# a sentence in each language, for the voices and for what listens to them
+SENTENCES = {
+    "en": "Good morning. Today the weather is beautiful, and we are walking to the market.",
+    "es": "Buenos días. Hoy hace muy buen tiempo y vamos a pie al mercado.",
+    "fr": "Bonjour. Aujourd'hui il fait très beau et nous allons à pied au marché.",
+    "de": "Guten Morgen. Heute ist das Wetter sehr schön, und wir gehen zu Fuß zum Markt.",
+    "it": "Buongiorno. Oggi il tempo è molto bello e andiamo a piedi al mercato.",
+    "nl": "Goedemorgen. Vandaag is het weer heel mooi en we lopen naar de markt.",
+    "pt": "Bom dia. Hoje o tempo está muito bonito e vamos a pé ao mercado.",
+    "da": "Godmorgen. I dag er vejret meget smukt, og vi går til markedet.",
+    "sv": "God morgon. Idag är vädret mycket vackert och vi går till marknaden.",
+    "nb": "God morgen. I dag er været veldig fint, og vi går til markedet.",
+    "fi": "Hyvää huomenta. Tänään sää on hyvin kaunis, ja kävelemme torille.",
+    "is": "Góðan daginn. Í dag er veðrið mjög fallegt og við göngum á markaðinn.",
+    "el": "Καλημέρα. Σήμερα ο καιρός είναι πολύ όμορφος και πηγαίνουμε στην αγορά.",
+    "ca": "Bon dia. Avui fa molt bon temps i anem a peu al mercat.",
+    "an": "Buen día. Hue fa muito buen tiempo y imos a piet ta o mercau.",
+    "hu": "Jó reggelt. Ma nagyon szép az idő, és gyalog megyünk a piacra.",
+    "hr": "Dobro jutro. Danas je vrijeme vrlo lijepo i idemo pješice na tržnicu.",
+    "ro": "Bună dimineața. Astăzi vremea este foarte frumoasă și mergem pe jos la piață.",
+    "cs": "Dobré ráno. Dnes je velmi pěkné počasí a jdeme pěšky na trh.",
+    "pl": "Dzień dobry. Dzisiaj pogoda jest bardzo ładna i idziemy pieszo na targ.",
+    "ms": "Selamat pagi. Hari ini cuaca sangat baik dan kami berjalan kaki ke pasar.",
+    "lt": "Labas rytas. Šiandien oras labai gražus, ir mes einame pėsčiomis į turgų.",
+    "cy": "Bore da. Heddiw mae'r tywydd yn braf iawn ac rydym yn cerdded i'r farchnad.",
+    "hi": "नमस्ते। आज मौसम बहुत अच्छा है और हम बाज़ार जा रहे हैं।",
+    "zh": "早上好。今天天气很好，我们走路去市场。",
+    "ja": "おはようございます。今日は天気がとても良いので、市場まで歩きます。",
+    "ko": "안녕하세요. 오늘은 날씨가 아주 좋아서 시장에 걸어갑니다.",
+}
 
-HELLO = "<speak>Hello. This is a test of the voice, on Linux.</speak>"
-r = m.speak(HELLO)
-secs = len(r["pcm"]) / max(r["rate"], 1)
-check("speaks", r["events"] == ["701 BEGIN", "702 END"] and 1.0 < secs < 12, f"{secs:.2f} s at {r['rate']} Hz")
-check("can be heard", loud(r["pcm"]) > 2000, f"peak {loud(r['pcm'])}")
-check("starts quickly", r["first"] is not None and r["first"] < 0.5, f"{(r['first'] or 0) * 1000:.0f} ms")
-again = m.speak(HELLO)
-check("says the same again", abs(len(again["pcm"]) - len(r["pcm"])) < r["rate"] / 10)
+# These engines have no pitch range of their own to set.
+NO_RANGE = {"winspeech", "cybertalk", "acuvoice", "sbtalker", "prose2000"}
+# Text in which as many settings as possible have something to change.
+RICH = "Dr. Smith of NASA has 1234567 boxes (bcdfg); is that $5.20? Yes, she sees seven hens humming. Go home."
+# What an engine's own commands look like in a text.
+COMMANDS = {"provoice": "One <<S9 two three>> four.", "sbtalker": "One <<S9 two three>> four.", "cybertalk": "One \\Pit=300\\ two three.",
+            "acuvoice": "One \\spd=300\\ two three four.", "softvoice": "One {{rate 400}} two three.",
+            "keynote-gold": "One [r-60] two three four.", "klattara": "One [:rate 400] two three.",
+            "prose2000": "One \\e[250v two three four."}
+# Settings that need another one, or a certain text, before they can be heard.
+ALSO = {"Octave": "IntonationStyle sung", "SpellNoVowels": "", "Smoothness": ""}
+TEXTS = {"Phonemes": "'HH EH ' L OW .", "Dictionaries": "Hello hello."}
 
-for rate, name in ((100, "faster"), (-100, "slower")):
-    m.set(rate=rate)
-    x = len(m.speak(HELLO)["pcm"])
-    check(name, x < len(r["pcm"]) * .8 if rate > 0 else x > len(r["pcm"]) * 1.1, f"{x / r['rate']:.2f} s")
-m.set(rate=0)
-m.set(volume=0)
-check("quieter", 0 < loud(m.speak(HELLO)["pcm"]) < loud(r["pcm"]) * .8)
-m.set(volume=100)
-for pitch in (-100, 100):
-    m.set(pitch=pitch)
+
+def settings_tests(m, module):
+    """Every setting of the engine's own, at both ends or in every choice."""
+    name = os.path.basename(module)[3:]
+    conf = f"{HOME}/.config/speech-voices/{name}.conf"
+    os.makedirs(os.path.dirname(conf), exist_ok=True)
+
+    def write(text):
+        with open(conf + ".new", "w") as f:
+            f.write(text + "\n")
+        os.replace(conf + ".new", conf)
+
+    def say(text, kind="SPEAK"):
+        return m.speak(text.replace("&", "&amp;").replace("<", "&lt;"), kind)["pcm"].tobytes()
+
+    options = [x.split("\t") for x in subprocess.run([module, "--options"], capture_output=True, text=True).stdout.splitlines()]
+    check("names its settings", len(options) > 1, ", ".join(o[0] for o in options))
+    same = {}
+    for option, kind, low, high, first, words in options:
+        if kind == "file":
+            continue
+        text = COMMANDS[name] if option.startswith("Embedded") else TEXTS.get(option, RICH)
+        also = ALSO.get(option, "")
+        if option == "CapitalPitch":
+            m.set(cap_let_recogn="icon")
+        ask = (lambda: say("B", "CHAR")) if option == "CapitalPitch" else (lambda: say(text))
+        if (text, also, option == "CapitalPitch") not in same:
+            write(also)
+            a, b = ask(), ask()
+            check("the same twice" + (f" with {also}" if also else ""), a == b)
+            same[text, also, option == "CapitalPitch"] = b
+        base = same[text, also, option == "CapitalPitch"]
+        values = words.split(",") if words else [low, high]
+        if first != "own":
+            normal = words.split(",")[int(first) - int(low)] if words else first
+            values = [v for v in values if v != normal]
+        got = []
+        for v in values:
+            write(f"{also}\n{option} {v}")
+            got.append(ask())
+        changed = [v for v, g in zip(values, got) if g != base]
+        alive = all(len(g) > 2000 for g in got)
+        check(f"setting {option}", alive and (len(changed) == len(values) or (first == "own" and changed)),
+              f"heard at {', '.join(changed) or 'none'} of {', '.join(values)}")
+        m.set(cap_let_recogn="none")
+    write("")
+    check("settings put back", say(RICH) == same[RICH, "", False])
+    r = subprocess.run([module, "--settings", options[0][0], "nonsense"], capture_output=True, text=True)
+    check("refuses a wrong value and says what is right", r.returncode == 2 and "can be" in r.stderr, r.stderr.strip())
+    o = options[0]
+    value = o[5].split(",")[-1] if o[5] else o[3]
+    r = subprocess.run([module, "--settings", o[0], value], capture_output=True, text=True)
+    check("the settings command changes one", r.returncode == 0 and r.stdout.startswith(f"{o[0]} is {value}."), r.stdout.strip())
+    r = subprocess.run([module, "--settings", "--reset"], capture_output=True, text=True)
+    check("and puts all back", r.returncode == 0 and say(RICH) == same[RICH, "", False])
+    if name == "infovox230":
+        with open(os.path.dirname(conf) + "/infovox230-dictionary.txt", "w") as f:
+            f.write("smith = extraordinary\n")
+        check("a word of the person's own dictionary", say(RICH) != same[RICH, "", False])
+        os.remove(os.path.dirname(conf) + "/infovox230-dictionary.txt")
+
+
+def language_tests(m, voices):
+    """Only the language is asked for, as a screen reader does when a text changes language."""
+    tags = list(dict.fromkeys(v[1] for v in voices))
+    for tag in tags:
+        text = SENTENCES[tag.split("-")[0].lower()]
+        m.set(synthesis_voice="NULL", voice="male1", language=tag)
+        x = m.speak(f"<speak>{text}</speak>")
+        secs = len(x["pcm"]) / max(x["rate"], 1)
+        check(f"language {tag}", loud(x["pcm"]) > 1000 and 2 < secs < 15 and x["events"][-1] == "702 END", f"{secs:.2f} s")
+    m.set(language="en-US")
+
+
+def main():
+    m = Module(sys.argv[1])
+    name = os.path.basename(sys.argv[1])[3:]
+    check("starts", "299 OK LOADED" in m.ask("INIT"))
+    m.send("AUDIO"); m.reply(); m.send("audio_output_method=pulse", ".")
+    check("refuses to play the sound itself", m.reply()[-1].startswith(b"303"))
+    m.send("AUDIO"); m.reply(); m.send("audio_output_method=server", ".")
+    check("gives its sound to the server", m.reply()[-1].startswith(b"203"))
+    m.send("LOGLEVEL"); m.reply(); m.send("log_level=3", ".")
+    check("takes a log level", m.reply()[-1].startswith(b"203"))
+    voices = [v[4:].split("\t") for v in m.ask("LIST VOICES").splitlines() if v.startswith("200-")]
+    check("lists its voices", voices and all(len(v) == 3 for v in voices), f"{len(voices)}")
+    check("takes settings", m.set(rate=0, pitch=0, volume=100, voice="male1", language="en-US",
+                                  synthesis_voice="NULL", punctuation_mode="none", spelling_mode="off",
+                                  cap_let_recogn="none", pitch_range=0).startswith("203"))
+
+    HELLO = "<speak>Hello. This is a test of the voice, on Linux.</speak>"
+    r = m.speak(HELLO)
+    secs = len(r["pcm"]) / max(r["rate"], 1)
+    check("speaks", r["events"] == ["701 BEGIN", "702 END"] and 1.0 < secs < 12, f"{secs:.2f} s at {r['rate']} Hz")
+    check("can be heard", loud(r["pcm"]) > 2000, f"peak {loud(r['pcm'])}")
+    check("starts quickly", r["first"] is not None and r["first"] < 0.5, f"{(r['first'] or 0) * 1000:.0f} ms")
+    again = m.speak(HELLO)
+    check("says the same again", abs(len(again["pcm"]) - len(r["pcm"])) < r["rate"] / 10)
+
+    for rate, name in ((100, "faster"), (-100, "slower")):
+        m.set(rate=rate)
+        x = len(m.speak(HELLO)["pcm"])
+        check(name, x < len(r["pcm"]) * .8 if rate > 0 else x > len(r["pcm"]) * 1.1, f"{x / r['rate']:.2f} s")
+    m.set(rate=0)
+    m.set(volume=0)
+    check("quieter", 0 < loud(m.speak(HELLO)["pcm"]) < loud(r["pcm"]) * .8)
+    m.set(volume=100)
+    for pitch in (-100, 100):
+        m.set(pitch=pitch)
+        x = m.speak(HELLO)
+        check(f"pitch {pitch}", loud(x["pcm"]) > 1000 and x["events"][-1] == "702 END")
+    m.set(pitch=0)
+
+    usual = m.speak(HELLO)["pcm"]
+    if name not in NO_RANGE:
+        m.set(pitch_range=-100)
+        flat = m.speak(HELLO)["pcm"]
+        m.set(pitch_range=100)
+        lively = m.speak(HELLO)["pcm"]
+        m.set(pitch_range=0)
+        check("pitch range", flat != usual != lively != flat and min(loud(flat), loud(lively)) > 1000)
+
+    MARKS = "<speak>One, two; (three) #4 is it?</speak>"
+    sizes = []
+    for level in ("none", "some", "most", "all"):
+        m.set(punctuation_mode=level)
+        sizes.append(len(m.speak(MARKS)["pcm"]) / r["rate"])
+    m.set(punctuation_mode="none")
+    check("punctuation levels", sizes[0] < sizes[1] < sizes[2] < sizes[3], " ".join(f"{x:.2f} s" for x in sizes))
+    sizes = []
+    for caps in ("none", "spell"):
+        m.set(cap_let_recogn=caps)
+        sizes.append(len(m.speak("B", "CHAR")["pcm"]) / r["rate"])
+    m.set(cap_let_recogn="none")
+    check("the word capital", sizes[1] > sizes[0] + .15, " ".join(f"{x:.2f} s" for x in sizes))
+    sizes = [len(m.speak(f"<speak>One.{b} Two.</speak>")["pcm"]) / r["rate"] for b in ("", '<break time="700ms"/>')]
+    check("breaks", .6 < sizes[1] - sizes[0] < .8, " ".join(f"{x:.2f} s" for x in sizes))
+
+    x = m.speak('<speak>One two three.<mark name="a"/> Four five six. <mark name="b&amp;c"/>Seven eight.<mark name="end"/></speak>')
+    check("marks, in order and in place", [n for n, _ in x["marks"]] == ["a", "b&amp;c", "end"]
+          and 0 < x["marks"][0][1] < x["marks"][1][1] < x["marks"][2][1] <= len(x["pcm"]), str(x["marks"]))
+
+    LONG = "<speak>" + "This is a long text, which goes on for some time. " * 30 + "</speak>"
+    x = m.speak(LONG, stop_after=4000)
+    check("stops at once", x["events"][-1] == "703 STOP" and x["stop"] < 0.3, f"{x['stop'] * 1000:.0f} ms")
+    x = m.speak(LONG, stop_after=4000, how="PAUSE")
+    check("pauses", x["events"][-1] == "704 PAUSE" and x["stop"] < 0.3)
+    check("a stop with nothing to stop says nothing", (m.send("STOP"), m.ask("LIST VOICES"))[1].startswith("200-"))
     x = m.speak(HELLO)
-    check(f"pitch {pitch}", loud(x["pcm"]) > 1000 and x["events"][-1] == "702 END")
-m.set(pitch=0)
+    check("speaks after a stop", x["events"] == ["701 BEGIN", "702 END"] and len(x["pcm"]) > r["rate"])
 
-x = m.speak('<speak>One two three.<mark name="a"/> Four five six. <mark name="b&amp;c"/>Seven eight.<mark name="end"/></speak>')
-check("marks, in order and in place", [n for n, _ in x["marks"]] == ["a", "b&amp;c", "end"]
-      and 0 < x["marks"][0][1] < x["marks"][1][1] < x["marks"][2][1] <= len(x["pcm"]), str(x["marks"]))
+    for kind, text in (("CHAR", "a"), ("CHAR", "B"), ("CHAR", "7"), ("CHAR", ","), ("CHAR", "space"),
+                       ("KEY", "control_a"), ("KEY", "Escape"), ("SOUND_ICON", "message-new")):
+        x = m.speak(text, kind)
+        check(f"{kind} {text}", loud(x["pcm"]) > 1000 and x["events"][-1] == "702 END", f"{len(x['pcm']) / r['rate']:.2f} s")
 
-LONG = "<speak>" + "This is a long text, which goes on for some time. " * 30 + "</speak>"
-x = m.speak(LONG, stop_after=4000)
-check("stops at once", x["events"][-1] == "703 STOP" and x["stop"] < 0.3, f"{x['stop'] * 1000:.0f} ms")
-x = m.speak(LONG, stop_after=4000, how="PAUSE")
-check("pauses", x["events"][-1] == "704 PAUSE" and x["stop"] < 0.3)
-check("a stop with nothing to stop says nothing", (m.send("STOP"), m.ask("LIST VOICES"))[1].startswith("200-"))
-x = m.speak(HELLO)
-check("speaks after a stop", x["events"] == ["701 BEGIN", "702 END"] and len(x["pcm"]) > r["rate"])
+    for name, text in (("entities, accents and signs", "<speak>Caf\u00e9 &amp; na\u00efve \u2014 \u201cquoted\u201d &lt;tag&gt; \u20ac5 &#233;</speak>"),
+                       ("other alphabets and emoji", "<speak>\u041f\u0440\u0438\u0432\u0435\u0442 \u4f60\u597d \U0001f600 done</speak>"),
+                       ("numbers", "<speak>In 1997, 3.14 of $1,234,567.89 at 10:45 PM on 12/31/2026.</speak>"),
+                       ("engine commands in the text", "<speak>&lt;&lt;P7&gt;&gt; [150r] \\Mrk=1\\ {{pitch 5}} %d %s hello</speak>"),
+                       ("a very long word", "<speak>" + "abcdefghij" * 60 + " end.</speak>"),
+                       ("only signs", "<speak>... --- !!!</speak>"),
+                       ("several lines", "<speak>One line.\nAnother line.\n..And a third.</speak>")):
+        x = m.speak(text)
+        check(name, x["events"][-1:] == ["702 END"])
 
-for kind, text in (("CHAR", "a"), ("CHAR", "B"), ("CHAR", "7"), ("CHAR", ","), ("CHAR", "space"),
-                   ("KEY", "control_a"), ("KEY", "Escape"), ("SOUND_ICON", "message-new")):
-    x = m.speak(text, kind)
-    check(f"{kind} {text}", loud(x["pcm"]) > 1000 and x["events"][-1] == "702 END", f"{len(x['pcm']) / r['rate']:.2f} s")
+    for v in voices:
+        m.set(synthesis_voice=v[0])
+        x = m.speak("<speak>One, two, three.</speak>")
+        check(f"voice {v[0]}, {v[1]}", loud(x["pcm"]) > 1000 and x["events"][-1] == "702 END",
+              f"{len(x['pcm']) / max(x['rate'], 1):.2f} s")
+    m.set(synthesis_voice="NULL")
+    if len({v[1] for v in voices}) > 1:
+        language_tests(m, voices)
+    if subprocess.run([sys.argv[1], "--options"], capture_output=True, stdin=subprocess.DEVNULL).returncode == 0:
+        settings_tests(m, sys.argv[1])
+    check("quits", "210 OK QUIT" in m.ask("QUIT") and m.p.wait(10) == 0)
+    print(f"{len(failed)} failed" if failed else "all passed")
+    sys.exit(1 if failed else 0)
 
-for name, text in (("entities, accents and signs", "<speak>Caf\u00e9 &amp; na\u00efve \u2014 \u201cquoted\u201d &lt;tag&gt; \u20ac5 &#233;</speak>"),
-                   ("other alphabets and emoji", "<speak>\u041f\u0440\u0438\u0432\u0435\u0442 \u4f60\u597d \U0001f600 done</speak>"),
-                   ("numbers", "<speak>In 1997, 3.14 of $1,234,567.89 at 10:45 PM on 12/31/2026.</speak>"),
-                   ("engine commands in the text", "<speak>&lt;&lt;P7&gt;&gt; [150r] \\Mrk=1\\ {{pitch 5}} %d %s hello</speak>"),
-                   ("a very long word", "<speak>" + "abcdefghij" * 60 + " end.</speak>"),
-                   ("only signs", "<speak>... --- !!!</speak>"),
-                   ("several lines", "<speak>One line.\nAnother line.\n..And a third.</speak>")):
-    x = m.speak(text)
-    check(name, x["events"][-1:] == ["702 END"])
 
-for v in voices:
-    m.set(synthesis_voice=v[0])
-    x = m.speak("<speak>One, two, three.</speak>")
-    check(f"voice {v[0]}, {v[1]}", loud(x["pcm"]) > 1000 and x["events"][-1] == "702 END",
-          f"{len(x['pcm']) / max(x['rate'], 1):.2f} s")
-check("quits", "210 OK QUIT" in m.ask("QUIT") and m.p.wait(10) == 0)
-print(f"{len(failed)} failed" if failed else "all passed")
-sys.exit(1 if failed else 0)
+if __name__ == "__main__":
+    main()

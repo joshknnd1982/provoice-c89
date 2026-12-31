@@ -6,8 +6,8 @@
 #   bin/sd_provoice               the Speech Dispatcher module (linux/)
 #   bin/provoice-say       says a text without Speech Dispatcher
 #   bin/provoice-voice-setup   adds the voice to your own Speech Dispatcher
-# A NixOS module can use passthru.speechdModules and the files under
-# libexec and etc instead.
+#   bin/provoice-settings  the engine's own settings
+# nixos-module.nix adds the voice for everybody on a computer.
 #
 # License: this repository gives no license for the engine, which was rebuilt
 # from a commercial program or carries data from one (README.md), so the
@@ -44,7 +44,7 @@ stdenv.mkDerivation {
     mkdir -p $out/libexec/speech-dispatcher-modules
     ln -s $out/bin/sd_provoice $out/libexec/speech-dispatcher-modules/sd_provoice
     install -Dm644 linux/provoice.conf $out/etc/speech-dispatcher/modules/provoice.conf
-    for f in say voice-setup; do
+    for f in say settings voice-setup; do
       substitute linux/$f.sh $out/bin/provoice-$f \
         --subst-var-by shell ${stdenv.shell} --subst-var out \
         --subst-var-by coreutils ${coreutils} \
