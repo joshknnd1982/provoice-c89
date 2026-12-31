@@ -40,7 +40,16 @@ jobs:
           nix shell --impure --expr '
             let pkgs = import (fetchTarball "https://github.com/NixOS/nixpkgs/archive/${{ env.NIXPKGS_REV }}.tar.gz") { };
             in pkgs.symlinkJoin { name = "speech-tools"; paths = with pkgs; [ speechd pulseaudio python3 ]; }' \
-            --command sh linux/test_server.sh ./result provoice provoice
+            --command env HEARD=$PWD/heard.wav sh linux/test_server.sh ./result provoice provoice
+      - name: Write down what was heard
+        continue-on-error: true
+        run: |
+          python3 -m venv /tmp/asr && /tmp/asr/bin/pip -q install faster-whisper
+          /tmp/asr/bin/python - <<'END'
+          from faster_whisper import WhisperModel
+          segments, _ = WhisperModel("small.en", device="cpu", compute_type="int8").transcribe("heard.wav")
+          print("HEARD:", " ".join(s.text.strip() for s in segments))
+          END
       - name: Export the package and everything it needs
         run: |
           mkdir -p dist
