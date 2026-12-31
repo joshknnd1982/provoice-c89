@@ -1,0 +1,106 @@
+# Builds this repository's Nix package the way Sona Linux does: with the same
+# nixpkgs commit, in Nix's sandbox (no internet during the build).
+name: Nix package
+
+on:
+  push:
+    branches: [sona-linux]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nix-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The nixpkgs commit in github.com/sona-linux/Sona, flake.lock.
+  NIXPKGS_REV: d4f25a3e562008648d45bcf2d70bcc7422cad84e
+
+jobs:
+  # The package without its own long checks: how it sounds and how quickly.
+  # The computer does nothing else while the speed is measured.
+  listen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: cachix/install-nix-action@v31
+      - name: Build
+        run: |
+          nix build -L --impure --out-link quick --expr '
+            let pkgs = import (fetchTarball "https://github.com/NixOS/nixpkgs/archive/${{ env.NIXPKGS_REV }}.tar.gz") {
+                  config.allowUnfree = true; };
+            in (pkgs.callPackage ./package.nix { }).overrideAttrs { doCheck = false; }'
+      - name: Measure how quickly it answers
+        run: python3 linux/test_latency.py ./quick/bin/sd_provoice
+      - name: Hear it through a real Speech Dispatcher
+        if: success() || failure()
+        run: |
+          nix shell --impure --expr '
+            let pkgs = import (fetchTarball "https://github.com/NixOS/nixpkgs/archive/${{ env.NIXPKGS_REV }}.tar.gz") { };
+            in pkgs.symlinkJoin { name = "speech-tools"; paths = with pkgs; [ speechd pulseaudio python3 ]; }' \
+            --command env HEARD=$PWD/heard.wav sh linux/test_server.sh ./quick provoice provoice
+      - name: Write down what was heard
+        if: success() || failure()
+        run: |
+          python3 -m venv /tmp/asr && /tmp/asr/bin/pip -q install faster-whisper
+          /tmp/asr/bin/python - <<'END'
+          import wave, numpy as np
+          from faster_whisper import WhisperModel
+          w = wave.open("heard.wav")
+          x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
+          x = np.interp(np.arange(0, len(x), w.getframerate() / 16000), np.arange(len(x)), x).astype(np.float32)
+          segments, _ = WhisperModel("small.en", device="cpu", compute_type="int8").transcribe(x)
+          print("HEARD:", " ".join(s.text.strip() for s in segments))
+          END
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            sandbox = true
+      - name: Build, with every check
+        run: |
+          nix build -L --impure --out-link result --expr '
+            let pkgs = import (fetchTarball "https://github.com/NixOS/nixpkgs/archive/${{ env.NIXPKGS_REV }}.tar.gz") {
+                  config.allowUnfree = true; };
+            in pkgs.callPackage ./package.nix { }'
+          find -L result -maxdepth 4 | head -60
+      - name: Export the package and everything it needs
+        run: |
+          mkdir -p dist
+          name=$(basename "$(readlink -f result)" | cut -d- -f2-)
+          nix-store --export $(nix-store -qR ./result) | xz -T0 -6 > "dist/$name-x86_64-linux.nix-closure.xz"
+          readlink -f result > "dist/$name-x86_64-linux.store-path.txt"
+          ls -l dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nix-package
+          path: dist
+          compression-level: 0
+
+  # The exported package on a computer that has never seen it, installed with
+  # the commands in the README.
+  install:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: cachix/install-nix-action@v31
+      - uses: actions/download-artifact@v4
+        with:
+          name: nix-package
+      - name: Install it and run it
+        run: |
+          xz -dc *.nix-closure.xz | sudo "$(command -v nix-store)" --import > /dev/null
+          nix profile add "$(cat *.store-path.txt)"
+          ls ~/.nix-profile/bin
+          provoice-say --voices
+          sd_provoice --wav try.wav Hello from Sona Linux.
+          test "$(stat -c %s try.wav)" -gt 20000

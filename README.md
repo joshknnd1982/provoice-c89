@@ -258,3 +258,34 @@ from `FB_11K8.DLL` and `FB_DEFLT.DIC`. Only the resources the engine uses are
 extracted; the rest of the DLL (its code) is not included. Because the library
 now contains this data, anyone redistributing it needs the right to distribute
 those files.
+
+## Sona Linux and NixOS
+
+ProVoice speaks on [Sona Linux](https://www.sonalinux.com) and NixOS (64-bit PCs) through Speech Dispatcher, so Linda, Orca and Fenrir can use it.
+
+1. From the release named "Sona Linux and NixOS" on the [releases page](https://github.com/joshknnd1982/provoice-c89/releases), download `provoice-speechd-1.0.0-x86_64-linux.nix-closure.xz` and `provoice-speechd-1.0.0-x86_64-linux.store-path.txt`.
+2. In a terminal, in the folder with both files:
+
+   ```sh
+   xz -dc provoice-speechd-1.0.0-x86_64-linux.nix-closure.xz | sudo nix-store --import
+   nix profile add $(cat provoice-speechd-1.0.0-x86_64-linux.store-path.txt)
+   provoice-voice-setup
+   ```
+
+   Instead of the last command you can use the new menu entry, "Set up the ProVoice voice".
+
+3. Choose the voice in Sona Manager, Speech, or try it: `spd-say -o provoice hello`
+
+`provoice-voice-setup --remove` takes the voice out again.
+
+Fenrir, the screen reader of the text consoles, runs as root and has a Speech Dispatcher of its own. `provoice-voice-setup --console` adds the voice there too; it asks for your password. On NixOS, [nixos-module.nix](nixos-module.nix) adds the voice for everybody on the computer.
+
+Rate, pitch, volume, voice and language are set in the screen reader. The engine's own settings have a command, and a change is heard in the next words spoken:
+
+```sh
+provoice-settings                 # lists them, and what they are now
+provoice-settings EndPause 100   # changes one
+provoice-settings --help          # says the rest
+```
+
+To build it yourself instead, in this folder: `nix-build -E 'with import <nixpkgs> { config.allowUnfree = true; }; callPackage ./package.nix { }'`
