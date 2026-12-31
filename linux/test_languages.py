@@ -21,7 +21,8 @@ def plain(s):
 
 def heard(pcm, rate, code):
     """what the recogniser wrote down, and how much of the sentence that is, in percent"""
-    x = np.array(pcm, dtype=np.float32) / 32768
+    # a moment of silence around it: the recogniser misses a word that starts at once
+    x = np.pad(np.array(pcm, dtype=np.float32) / 32768, int(rate * .4))
     x = np.interp(np.arange(0, len(x), rate / 16000), np.arange(len(x)), x).astype(np.float32)
     text = " ".join(s.text.strip() for s in model.transcribe(x, language=NAMES.get(code, code), beam_size=1)[0])
     return text, 100 * difflib.SequenceMatcher(None, plain(SENTENCES[code]), plain(text), autojunk=False).ratio()

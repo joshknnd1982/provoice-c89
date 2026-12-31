@@ -281,7 +281,11 @@ static void push(const short *pcm, long n)
  * only wait for it. Silence after a sound is held back until the next sound,
  * so that at the end of the message it can be cut to EndPause. Marks in it
  * keep their places. */
-static int heard, quiet;                 /* a sound has come; the loudest silence */
+static int heard;                        /* a sound has come */
+static int quiet;                        /* louder than this is speech for certain */
+static int soft;                         /* and this is the loudest silence; between them is an f, an h, a dying s */
+static int whole;                        /* SDM_WHOLE is set: nothing is cut, for the tests */
+static struct { short *pcm; long n, cap; } lead;         /* what came before the first loud sound */
 static struct { short *pcm; long n, cap; struct { long at; int id; } *marks; int nmarks, capmarks; } held;
 
 static void hold(const short *pcm, long n)       /* pcm NULL: n samples of nothing */
@@ -323,16 +327,53 @@ static void let_go(long keep)            /* the held silence, at most keep sampl
 
 static int loud(short x) { return x > quiet || x < -quiet; }
 
+/* How many of the n samples at p belong to the soft edge of a sound: the way
+ * into it (dir -1, the sound follows p[n - 1]) or out of it (dir 1, it was
+ * before p[0]). It ends where nothing is heard for gap milliseconds. */
+static long soft_edge(const short *p, long n, int dir, int gap)
+{
+    long w = sdm_rate() / 200, most = sdm_rate() * 2L / 5, i = 0, k, found = 0;
+    if (n > most) { if (dir < 0) p += n - most; n = most; }
+    while (i < n && i - found <= (long)gap * sdm_rate() / 1000) {
+        long end = i + w < n ? i + w : n;
+        for (k = i; k < end; k++) {
+            short x = dir < 0 ? p[n - 1 - k] : p[k];
+            if (x > soft || x < -soft) found = k + 1;
+        }
+        i = end;
+    }
+    return found;
+}
+
+static void keep_lead(const short *pcm, long n)
+{
+    long most = sdm_rate();              /* no more than the last second */
+    if (n > most) { pcm += n - most; n = most; }
+    if (lead.n + n > most) {
+        long drop = lead.n + n - most;
+        memmove(lead.pcm, lead.pcm + drop, (size_t)(lead.n - drop) * 2);
+        lead.n -= drop;
+    }
+    if (lead.n + n > lead.cap) lead.pcm = need(realloc(lead.pcm, (size_t)(lead.cap = (lead.n + n) * 2) * 2));
+    memcpy(lead.pcm + lead.n, pcm, (size_t)n * 2);
+    lead.n += n;
+}
+
 int sdm_out(void *user, const short *pcm, int count, int mark)
 {
     (void)user;
     if (stopping) return 1;
     if (count > 0) {
         int a = 0, b = count;
+        if (whole) { heard = 1; push(pcm, count); return stopping != 0; }
         if (!heard) {
+            long in, least = sdm_rate() / 250;                    /* 4 ms of the way in */
             while (a < count && !loud(pcm[a])) a++;
+            if (a) keep_lead(pcm, a);
             if (a == count) return 0;
-            a -= a < sdm_rate() / 250 ? a : sdm_rate() / 250;     /* 4 ms of the way in */
+            in = soft_edge(lead.pcm, lead.n, -1, 15);
+            if (in < least) in = least < lead.n ? least : lead.n;
+            if (in) push(lead.pcm + lead.n - in, in);
             heard = 1;
         }
         while (b > a && !loud(pcm[b - 1])) b--;
@@ -667,10 +708,14 @@ static void speak(char *data, int type, const SdmParams *p, int spell, int caps,
     nblock = 0;
     limit = FIRST_BLOCK;
     heard = 0;
+    lead.n = 0;
     held.n = 0;
     held.nmarks = 0;
     quiet = 300 * p->volume / 100;
     if (quiet < 8) quiet = 8;
+    soft = 24 * p->volume / 100;
+    if (soft < 2) soft = 2;
+    whole = getenv("SDM_WHOLE") != NULL;
     if (type == M_TEXT) { t.text = 1; t.punct = spell ? P_ALL : punct; t.caps = caps; }
     put(&t, "", 0);
     make_text(&t, data, type, spell, caps);
@@ -701,8 +746,14 @@ static void speak(char *data, int type, const SdmParams *p, int spell, int caps,
         a = b;
     }
     for (i = 0; i < t.n && !stopping; i++) sdm_out(NULL, NULL, 0, t.ids[i]);
-    if (!stopping && heard && common[O_ENDPAUSE].value >= 0) {
-        long end = (long)common[O_ENDPAUSE].value * sdm_rate() / 1000;
+    if (!stopping && !heard) {           /* a message with nothing loud in it, but perhaps something soft */
+        for (i = 0; i < lead.n && lead.pcm[i] <= soft && lead.pcm[i] >= -soft; i++) ;
+        if (i < lead.n) { heard = 1; push(lead.pcm + i, lead.n - i); }
+    }
+    if (whole) let_go(-1);
+    else if (!stopping && heard && common[O_ENDPAUSE].value >= 0) {
+        /* a last t comes after a moment of silence */
+        long end = soft_edge(held.pcm, held.n, 1, 150) + (long)common[O_ENDPAUSE].value * sdm_rate() / 1000;
         if (held.n < end) hold(NULL, end - held.n);
         let_go(end);
     } else if (!stopping) let_go(-1);

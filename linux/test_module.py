@@ -285,6 +285,39 @@ def language_tests(m, voices):
     m.set(language="en-US")
 
 
+def edge_tests(module):
+    """Only silence is cut from a message, and no soft f, h or t at its start or end.
+    With SDM_WHOLE the module sends all that the engine makes, to compare with."""
+    def sound(word, whole):
+        os.environ.update({"SDM_WHOLE": "1"} if whole else {})
+        m = Module(module)
+        os.environ.pop("SDM_WHOLE", None)
+        m.ask("INIT"); m.send("AUDIO"); m.reply(); m.send("audio_output_method=server", "."); m.reply()
+        m.set(rate=0, pitch=0, volume=100, voice="male1", language="en-US", synthesis_voice="NULL")
+        r = m.speak(f"<speak>{word}</speak>")
+        m.ask("QUIT")
+        return r["pcm"], r["rate"]
+    peak = lambda x: max(map(abs, x), default=0)
+    bad, most, before = [], 0, 0
+    for word in ("five", "him", "thin", "fish", "cat", "half", "ship"):
+        (part, rate), (all_, _) = sound(word, False), sound(word, True)
+        at = all_.tobytes().find(part[:200].tobytes())
+        if at < 0 or at % 2:
+            bad.append(f"{word} is another sound")
+            continue
+        at //= 2
+        n = next((i for i, (a, b) in enumerate(zip(part, all_[at:])) if a != b), min(len(part), len(all_) - at))
+        cut = max(peak(all_[:at]), peak(all_[at + n:]))
+        most = max(most, cut)
+        if cut > 60:
+            bad.append(f"{word} loses {peak(all_[:at])} at the start, {peak(all_[at + n:])} at the end")
+        faint = next((i for i, x in enumerate(all_) if abs(x) > 24), 0)
+        firm = next((i for i, x in enumerate(all_) if abs(x) > 300), 0)
+        before = max(before, (firm - faint) * 1000 // rate)
+    check("soft sounds at the edges of a word are kept", not bad,
+          "; ".join(bad) or f"the loudest sample cut is {most}, the longest soft start {before} ms")
+
+
 def main():
     m = Module(sys.argv[1])
     engine = os.path.basename(sys.argv[1])[3:]
@@ -395,6 +428,7 @@ def main():
         language_tests(m, voices)
     if subprocess.run([sys.argv[1], "--options"], capture_output=True, stdin=subprocess.DEVNULL).returncode == 0:
         settings_tests(m, sys.argv[1])
+        edge_tests(sys.argv[1])
     check("quits", "210 OK QUIT" in m.ask("QUIT") and m.p.wait(10) == 0)
     print(f"{len(failed)} failed" if failed else "all passed")
     sys.exit(1 if failed else 0)
