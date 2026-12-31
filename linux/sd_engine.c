@@ -327,6 +327,15 @@ static void let_go(long keep)            /* the held silence, at most keep sampl
 
 static int loud(short x) { return x > quiet || x < -quiet; }
 
+/* Whether the samples move at all. The level they rest at says nothing: with
+ * Prose 2000 it can be 240, as on the board. */
+static int still(const short *p, long n)
+{
+    int low = 32767, high = -32768;
+    for (; n > 0; n--, p++) { if (*p < low) low = *p; if (*p > high) high = *p; }
+    return high - low <= 2 * soft;
+}
+
 /* How many of the n samples at p belong to the soft edge of a sound: the way
  * into it (dir -1, the sound follows p[n - 1]) or out of it (dir 1, it was
  * before p[0]). It ends where nothing is heard for gap milliseconds. */
@@ -336,9 +345,12 @@ static long soft_edge(const short *p, long n, int dir, int gap)
     if (n > most) { if (dir < 0) p += n - most; n = most; }
     while (i < n && i - found <= (long)gap * sdm_rate() / 1000) {
         long end = i + w < n ? i + w : n;
-        for (k = i; k < end; k++) {
-            short x = dir < 0 ? p[n - 1 - k] : p[k];
-            if (x > soft || x < -soft) found = k + 1;
+        if (!still(dir < 0 ? p + n - end : p + i, end - i)) {
+            int rest = dir < 0 ? p[n - end] : p[end - 1];        /* the sample farthest from the sound */
+            for (k = i; k < end; k++) {
+                int x = (dir < 0 ? p[n - 1 - k] : p[k]) - rest;
+                if (x > soft || x < -soft) found = k + 1;
+            }
         }
         i = end;
     }
@@ -747,8 +759,9 @@ static void speak(char *data, int type, const SdmParams *p, int spell, int caps,
     }
     for (i = 0; i < t.n && !stopping; i++) sdm_out(NULL, NULL, 0, t.ids[i]);
     if (!stopping && !heard) {           /* a message with nothing loud in it, but perhaps something soft */
-        for (i = 0; i < lead.n && lead.pcm[i] <= soft && lead.pcm[i] >= -soft; i++) ;
-        if (i < lead.n) { heard = 1; push(lead.pcm + i, lead.n - i); }
+        int w = sdm_rate() / 200;
+        for (i = 0; i + w <= lead.n && still(lead.pcm + i, w); i += w) ;
+        if (i + w <= lead.n) { heard = 1; push(lead.pcm + i, lead.n - i); }
     }
     if (whole) let_go(-1);
     else if (!stopping && heard && common[O_ENDPAUSE].value >= 0) {

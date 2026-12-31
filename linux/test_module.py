@@ -204,8 +204,8 @@ def settings_tests(m, module):
     check("names its settings", len(options) > 1, ", ".join(o[0] for o in options))
     write("")
     fresh = False
-    fresh = say(RICH) != say(RICH)
-    check("the same sound twice", say(RICH) == say(RICH), "from a new start" if fresh else "in a row")
+    fresh = not same_sound(say(RICH), say(RICH))
+    check("the same sound twice", same_sound(say(RICH), say(RICH)), "from a new start" if fresh else "in a row")
     files(name)
     same = {}
     if name == "infovox230":             # its setting Dictionaries is about files beside the settings
@@ -222,7 +222,7 @@ def settings_tests(m, module):
                     f.write(good)
                 write(f"{also}\n{option} {path}")
                 got = say(RICH)
-                check(f"setting {option}", got != base and len(got) > 2000, "a small file of the right kind is heard")
+                check(f"setting {option}", not same_sound(got, base) and len(got) > 2000, "a small file of the right kind is heard")
             with open(path, "w") as f:
                 f.write("This is a letter, and no such file at all.\n" * 9)
             write(f"{also}\n{option} {path}")
@@ -244,14 +244,14 @@ def settings_tests(m, module):
         for v in values:
             write(f"{also}\n{option} {v}")
             got.append(say(*how))
-        changed = [v for v, g in zip(values, got) if g != base]
+        changed = [v for v, g in zip(values, got) if not same_sound(g, base)]
         alive = all(len(g) > 2000 for g in got)
         check(f"setting {option}", alive and (len(changed) == len(values) or (first == "own" and changed)),
               f"heard at {', '.join(changed) or 'none'} of {', '.join(values)}" + ("" if alive and changed else
               f"; {len(base) // 2} samples before, then {[len(g) // 2 for g in got]}"))
     usual = ((RICH, False, 0), "")
     write("")
-    check("settings put back", say(RICH) == same[usual])
+    check("settings put back", same_sound(say(RICH), same[usual]))
     write("EndPause 1000")
     long = len(m.speak(HELLO)["pcm"])
     write("")
@@ -263,10 +263,10 @@ def settings_tests(m, module):
     r = subprocess.run([module, "--settings", o[0], value], capture_output=True, text=True)
     check("the settings command changes one", r.returncode == 0 and r.stdout.startswith(f"{o[0]} is {value}."), r.stdout.strip())
     r = subprocess.run([module, "--settings", "--reset"], capture_output=True, text=True)
-    check("and puts all back", r.returncode == 0 and say(RICH) == same[usual])
+    check("and puts all back", r.returncode == 0 and same_sound(say(RICH), same[usual]))
     if name == "infovox230":
         os.remove(os.path.dirname(conf) + "/infovox230-dictionary.txt")
-        check("a word of the person's own dictionary", say(RICH) != same[usual])
+        check("a word of the person's own dictionary", not same_sound(say(RICH), same[usual]))
 
 
 def language_tests(m, voices):
@@ -285,6 +285,13 @@ def language_tests(m, voices):
     m.set(language="en-US")
 
 
+def same_sound(a, b):
+    """Whether two sounds are the same to a listener. CyberTalk's never are quite: a few samples of one are off by up to 8 of 32768."""
+    if a == b or len(a) != len(b):
+        return a == b
+    return max(abs(x - y) for x, y in zip(array.array("h", a), array.array("h", b))) <= 16
+
+
 def edge_tests(module):
     """Only silence is cut from a message, and no soft f, h or t at its start or end.
     With SDM_WHOLE the module sends all that the engine makes, to compare with."""
@@ -297,7 +304,12 @@ def edge_tests(module):
         r = m.speak(f"<speak>{word}</speak>")
         m.ask("QUIT")
         return r["pcm"], r["rate"]
-    peak = lambda x: max(map(abs, x), default=0)
+    def moves(x, w):                     # how far it moves in each 5 ms; the level it rests at is not a sound
+        return [(max(x[i:i + w]) - min(x[i:i + w])) // 2 for i in range(0, len(x) - w + 1, w)]
+
+    def peak(x, w):                      # of 10 ms: one step to another level is not a sound either
+        m = moves(x, w)
+        return max(map(min, m, m[1:]), default=0)
     bad, most, before = [], 0, 0
     for word in ("five", "him", "thin", "fish", "cat", "half", "ship"):
         (part, rate), (all_, _) = sound(word, False), sound(word, True)
@@ -307,11 +319,14 @@ def edge_tests(module):
             continue
         at //= 2
         n = next((i for i, (a, b) in enumerate(zip(part, all_[at:])) if a != b), min(len(part), len(all_) - at))
-        cut = max(peak(all_[:at]), peak(all_[at + n:]))
+        w = rate // 200
+        first, last = peak(all_[:at], w), peak(all_[at + n:], w)
+        cut = max(first, last)
         most = max(most, cut)
         if cut > 60:
-            bad.append(f"{word} loses {peak(all_[:at])} at the start, {peak(all_[at + n:])} at the end")
-        faint = next((i for i, x in enumerate(all_) if abs(x) > 24), 0)
+            bad.append(f"{word} loses {first} at the start, {last} at the end; {len(all_)} samples, of them {at} cut before {n}, "
+                       f"which start {list(all_[at:at + 6])}")
+        faint = next((i * w for i, x in enumerate(moves(all_, w)) if x > 24), 0)
         firm = next((i for i, x in enumerate(all_) if abs(x) > 300), 0)
         before = max(before, (firm - faint) * 1000 // rate)
     check("soft sounds at the edges of a word are kept", not bad,
