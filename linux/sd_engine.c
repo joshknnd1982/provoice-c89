@@ -361,7 +361,7 @@ int sdm_out_spread(const short *pcm, long count, int textlen,
 
 /* ------------------------------------------------------------------- text */
 
-typedef struct { char *s; int len, cap; int *offs, *ids; int n, capn, punct, caps; } Text;
+typedef struct { char *s; int len, cap; int *offs, *ids; int n, capn, punct, caps, text; } Text;
 
 static void put(Text *t, const char *s, int n)
 {
@@ -489,6 +489,8 @@ static void put_utf8(Text *t, const char *s, int len, int spell)
             /* a sign that ends a phrase still ends it */
             if (strchr(".,;:!?", (int)c) && (i + 1 >= len || isspace((unsigned char)s[i + 1]))) put(t, one, 1);
             put(t, " ", 1);
+        } else if (n == 1 && c < 0x80 && ispunct((int)c) && t->text && strchr(sdm_names, (int)c)) {
+            put(t, " ", 1);              /* the engine would name it, and nobody asked */
         } else if (n == 1 && (unsigned char)s[i] >= 0x80) {   /* not UTF-8 */
             one[0] = (char)(0xc0 | (c >> 6)); one[1] = (char)(0x80 | (c & 0x3f));
             put_char(t, c, one, 2);
@@ -643,7 +645,7 @@ static void speak(char *data, int type, const SdmParams *p, int spell, int caps,
     held.nmarks = 0;
     quiet = 300 * p->volume / 100;
     if (quiet < 8) quiet = 8;
-    if (type == M_TEXT) { t.punct = spell ? P_ALL : punct; t.caps = caps; }
+    if (type == M_TEXT) { t.text = 1; t.punct = spell ? P_ALL : punct; t.caps = caps; }
     put(&t, "", 0);
     make_text(&t, data, type, spell, caps);
     while (a < t.len && !stopping) {
@@ -1048,7 +1050,8 @@ static int settings(int argc, char **argv)
         char full[4096];
         if (strcasecmp(value, "none") && strcasecmp(value, "default")) {
             if (!realpath(value, full)) { fprintf(stderr, "%s: %s\n", value, strerror(errno)); return 2; }
-            snprintf(value, sizeof value, "%s", full);
+            if (strlen(full) >= sizeof value) { fprintf(stderr, "%s: the name is too long\n", full); return 2; }
+            memcpy(value, full, strlen(full) + 1);
         }
     } else if (parse_value(o, value, &v, err, sizeof err)) { fprintf(stderr, "%s.\n", err); return 2; }
     if (change_file(conf_path(everybody ? 1 : 2), o->name, strcasecmp(value, "default") ? value : NULL)) return 1;

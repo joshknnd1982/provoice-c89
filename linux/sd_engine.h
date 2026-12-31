@@ -48,6 +48,8 @@ extern const int sdm_max_chunk;          /* longest text for one sdm_speak call;
 extern const int sdm_gap_ms;             /* silence between two such pieces */
 extern const int sdm_cut_at_marks;       /* 1: the engine can't say where in a text it is, so text is
                                             also cut at the marks between sentences */
+extern const char *const sdm_names;      /* signs that the engine reads aloud unasked, "(" for example;
+                                            they are left out when the punctuation level is lower */
 extern SdmOption sdm_options[];          /* ends with SDM_END */
 const SdmVoice *sdm_voices(int *count);
 int sdm_open(const char *datadir, char *err, int errsize);   /* 0, or -1 with err */

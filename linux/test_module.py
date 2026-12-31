@@ -129,9 +129,15 @@ COMMANDS = {"provoice": "One <<S9 two three>> four.", "sbtalker": "One <<S9 two 
             "acuvoice": "One \\spd=300\\ two three four.", "softvoice": "One {{rate 400}} two three.",
             "keynote-gold": "One [r-60] two three four.", "klattara": "One [:rate 400] two three.",
             "prose2000": "One \\e[250v two three four."}
-# Settings that need another one, or a certain text, before they can be heard.
-ALSO = {"Octave": "IntonationStyle sung", "SpellNoVowels": "", "Smoothness": ""}
-TEXTS = {"Phonemes": "'HH EH ' L OW .", "Dictionaries": "Hello hello."}
+HELLO = "<speak>Hello. This is a test of the voice, on Linux.</speak>"
+
+# What a setting needs before it can be heard: other settings, the text, the rate,
+# and the values to try where the ends of its scale are not the ones to hear.
+ALSO = {"Octave": "EmbeddedCommands yes"}
+TEXTS = {"Phonemes": "F: DH IY C: 'OW LX DD C: MM 'AE NN )N C: SS 'AE DX F: IH NN F: AX C: RR 'AA KK * - ER .",
+         "Octave": "{{pitch -40}} La la la la.", "ReadDigits": "There are 345 hens."}
+RATES = {"EngineSpeeds": 60}
+VALUES = {"LongestPause": ["100"], "Excitation": "1 2 4 5 6 7".split(), "WordsPerMinute": ["30", "1920"], "PitchHertz": ["40", "550"]}
 
 
 def settings_tests(m, module):
@@ -145,53 +151,74 @@ def settings_tests(m, module):
             f.write(text + "\n")
         os.replace(conf + ".new", conf)
 
-    def say(text, kind="SPEAK"):
-        return m.speak(text.replace("&", "&amp;").replace("<", "&lt;"), kind)["pcm"].tobytes()
+    def say(text, icon=False, rate=0):
+        """The sound of the text, from a module that has said nothing yet when the engine's noise never repeats."""
+        who = m
+        if fresh:
+            who = Module(module)
+            who.ask("INIT")
+            who.send("AUDIO"); who.reply(); who.send("audio_output_method=server", "."); who.reply()
+        who.set(rate=rate, pitch=0, volume=100, synthesis_voice="NULL", language="en-US", voice="male1",
+                cap_let_recogn="icon" if icon else "none")
+        text = text if icon else text.replace("&", "&amp;").replace("<", "&lt;")
+        pcm = who.speak(text, "CHAR" if icon else "SPEAK")["pcm"].tobytes()
+        if fresh:
+            who.ask("QUIT")
+            who.p.wait(10)
+        else:
+            who.set(cap_let_recogn="none", rate=0)
+        return pcm
 
     options = [x.split("\t") for x in subprocess.run([module, "--options"], capture_output=True, text=True).stdout.splitlines()]
     check("names its settings", len(options) > 1, ", ".join(o[0] for o in options))
+    write("")
+    fresh = False
+    fresh = say(RICH) != say(RICH)
+    check("the same sound twice", say(RICH) == say(RICH), "from a new start" if fresh else "in a row")
     same = {}
     for option, kind, low, high, first, words in options:
         if kind == "file":
             continue
-        text = COMMANDS[name] if option.startswith("Embedded") else TEXTS.get(option, RICH)
+        icon = option == "CapitalPitch"
+        text = "B" if icon else COMMANDS[name] if option.startswith("Embedded") else TEXTS.get(option, RICH)
+        how = (text, icon, RATES.get(option, 0))
         also = ALSO.get(option, "")
-        if option == "CapitalPitch":
-            m.set(cap_let_recogn="icon")
-        ask = (lambda: say("B", "CHAR")) if option == "CapitalPitch" else (lambda: say(text))
-        if (text, also, option == "CapitalPitch") not in same:
+        if (how, also) not in same:
             write(also)
-            a, b = ask(), ask()
-            check("the same twice" + (f" with {also}" if also else ""), a == b)
-            same[text, also, option == "CapitalPitch"] = b
-        base = same[text, also, option == "CapitalPitch"]
-        values = words.split(",") if words else [low, high]
+            same[how, also] = say(*how)
+        base = same[how, also]
+        values = VALUES.get(option) or (words.split(",") if words else [low, high])
         if first != "own":
             normal = words.split(",")[int(first) - int(low)] if words else first
             values = [v for v in values if v != normal]
         got = []
         for v in values:
             write(f"{also}\n{option} {v}")
-            got.append(ask())
+            got.append(say(*how))
         changed = [v for v, g in zip(values, got) if g != base]
         alive = all(len(g) > 2000 for g in got)
         check(f"setting {option}", alive and (len(changed) == len(values) or (first == "own" and changed)),
-              f"heard at {', '.join(changed) or 'none'} of {', '.join(values)}")
-        m.set(cap_let_recogn="none")
+              f"heard at {', '.join(changed) or 'none'} of {', '.join(values)}" + ("" if alive else
+              f"; samples {[len(g) // 2 for g in got]}"))
+    usual = ((RICH, False, 0), "")
     write("")
-    check("settings put back", say(RICH) == same[RICH, "", False])
-    r = subprocess.run([module, "--settings", options[0][0], "nonsense"], capture_output=True, text=True)
-    check("refuses a wrong value and says what is right", r.returncode == 2 and "can be" in r.stderr, r.stderr.strip())
+    check("settings put back", say(RICH) == same[usual])
+    write("EndPause 1000")
+    long = len(m.speak(HELLO)["pcm"])
+    write("")
+    check("a change is heard in the next message", long > len(m.speak(HELLO)["pcm"]) + 5000)
     o = options[0]
+    r = subprocess.run([module, "--settings", o[0], "nonsense"], capture_output=True, text=True)
+    check("refuses a wrong value and says what is right", r.returncode == 2 and "can be" in r.stderr, r.stderr.strip())
     value = o[5].split(",")[-1] if o[5] else o[3]
     r = subprocess.run([module, "--settings", o[0], value], capture_output=True, text=True)
     check("the settings command changes one", r.returncode == 0 and r.stdout.startswith(f"{o[0]} is {value}."), r.stdout.strip())
     r = subprocess.run([module, "--settings", "--reset"], capture_output=True, text=True)
-    check("and puts all back", r.returncode == 0 and say(RICH) == same[RICH, "", False])
+    check("and puts all back", r.returncode == 0 and say(RICH) == same[usual])
     if name == "infovox230":
         with open(os.path.dirname(conf) + "/infovox230-dictionary.txt", "w") as f:
             f.write("smith = extraordinary\n")
-        check("a word of the person's own dictionary", say(RICH) != same[RICH, "", False])
+        check("a word of the person's own dictionary", say(RICH) != same[usual])
         os.remove(os.path.dirname(conf) + "/infovox230-dictionary.txt")
 
 
@@ -209,7 +236,7 @@ def language_tests(m, voices):
 
 def main():
     m = Module(sys.argv[1])
-    name = os.path.basename(sys.argv[1])[3:]
+    engine = os.path.basename(sys.argv[1])[3:]
     check("starts", "299 OK LOADED" in m.ask("INIT"))
     m.send("AUDIO"); m.reply(); m.send("audio_output_method=pulse", ".")
     check("refuses to play the sound itself", m.reply()[-1].startswith(b"303"))
@@ -223,7 +250,6 @@ def main():
                                   synthesis_voice="NULL", punctuation_mode="none", spelling_mode="off",
                                   cap_let_recogn="none", pitch_range=0).startswith("203"))
 
-    HELLO = "<speak>Hello. This is a test of the voice, on Linux.</speak>"
     r = m.speak(HELLO)
     secs = len(r["pcm"]) / max(r["rate"], 1)
     check("speaks", r["events"] == ["701 BEGIN", "702 END"] and 1.0 < secs < 12, f"{secs:.2f} s at {r['rate']} Hz")
@@ -247,7 +273,7 @@ def main():
     m.set(pitch=0)
 
     usual = m.speak(HELLO)["pcm"]
-    if name not in NO_RANGE:
+    if engine not in NO_RANGE:
         m.set(pitch_range=-100)
         flat = m.speak(HELLO)["pcm"]
         m.set(pitch_range=100)
@@ -268,8 +294,18 @@ def main():
         sizes.append(len(m.speak("B", "CHAR")["pcm"]) / r["rate"])
     m.set(cap_let_recogn="none")
     check("the word capital", sizes[1] > sizes[0] + .15, " ".join(f"{x:.2f} s" for x in sizes))
-    sizes = [len(m.speak(f"<speak>One.{b} Two.</speak>")["pcm"]) / r["rate"] for b in ("", '<break time="700ms"/>')]
-    check("breaks", .6 < sizes[1] - sizes[0] < .8, " ".join(f"{x:.2f} s" for x in sizes))
+    sizes = [len(m.speak(f"<speak>One.{b} Two.</speak>")["pcm"]) / r["rate"] for b in ("", '<mark name="x"/>', '<break time="700ms"/>')]
+    check("a mark makes no long pause", abs(sizes[1] - sizes[0]) < .25, " ".join(f"{x:.2f} s" for x in sizes))
+    check("breaks", .6 < sizes[2] - sizes[1] < .8)
+
+    # Without punctuation asked for, a sign may shape the speech but not be named.
+    plain = len(m.speak("<speak>One two three.</speak>")["pcm"]) / r["rate"]
+    named = ""
+    for sign in "()[]{}\"*_~^|\\`":
+        x = m.speak(f"<speak>One two {sign} three.</speak>")
+        if len(x["pcm"]) / r["rate"] > plain + .3:
+            named += sign
+    check("no sign is named that was not asked for", not named, named)
 
     x = m.speak('<speak>One two three.<mark name="a"/> Four five six. <mark name="b&amp;c"/>Seven eight.<mark name="end"/></speak>')
     check("marks, in order and in place", [n for n, _ in x["marks"]] == ["a", "b&amp;c", "end"]
