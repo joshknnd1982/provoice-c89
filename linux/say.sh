@@ -11,4 +11,9 @@ if [ $# = 0 ] || [ "$1" = --help ]; then
 fi
 f=$(@coreutils@/bin/mktemp --suffix=.wav) || exit 1
 trap '@coreutils@/bin/rm -f "$f"' EXIT
-"@out@/bin/sd_@module@" --wav "$f" "$@" && @pipewire@/bin/pw-play "$f"
+"@out@/bin/sd_@module@" --wav "$f" "$@" || exit 1
+for player in pw-play paplay aplay; do
+  command -v $player > /dev/null && { $player "$f"; exit; }
+done
+echo "No sound player was found: pw-play (PipeWire), paplay or aplay is needed." >&2
+exit 1

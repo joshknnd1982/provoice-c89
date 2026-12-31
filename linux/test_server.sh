@@ -70,6 +70,11 @@ with wave.open(sys.argv[2], "wb") as w:
     w.writeframes(d[:len(d) // 2 * 2])
 END
 fi
+# the menu entry: sets the voice up and says so, in that voice
+entry=$pkg/share/applications/$command-voice-setup.desktop
+sh -c "PATH=$pkg/bin:\$PATH; $(sed -n 's/^Exec=//p' "$entry")" > /dev/null
+i=0; until grep -q 'is ready. Choose it in Sona Manager' "$work/log/speech-dispatcher.log"; do
+  i=$((i + 1)); [ $i -lt 25 ] || trouble "the menu entry said nothing"; sleep 0.2; done
 "$pkg/bin/$command-voice-setup" --remove
 test ! -e "$conf" && test ! -e "$bin"
 echo "ok: heard through Speech Dispatcher, set up and removed"

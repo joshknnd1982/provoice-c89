@@ -47,11 +47,14 @@ stdenv.mkDerivation {
     for f in say voice-setup; do
       substitute linux/$f.sh $out/bin/provoice-$f \
         --subst-var-by shell ${stdenv.shell} --subst-var out \
-        --subst-var-by coreutils ${coreutils} --subst-var-by pipewire ${pipewire} \
+        --subst-var-by coreutils ${coreutils} \
         --subst-var-by module provoice --subst-var-by command provoice \
         --subst-var-by title "ProVoice"
       chmod 755 $out/bin/provoice-$f
     done
+    mkdir -p $out/share/applications
+    substitute linux/voice-setup.desktop $out/share/applications/provoice-voice-setup.desktop \
+      --subst-var-by command provoice --subst-var-by title "ProVoice"
     runHook postInstall
   '';
 

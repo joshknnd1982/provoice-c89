@@ -16,6 +16,10 @@ refresh() {
   fi
 }
 
+# The menu entry has no terminal to read, so what happened is said aloud.
+spoken=
+if [ "${1-}" = --spoken ]; then spoken=1; shift; fi
+
 case ${1-} in
 "") ;;
 --remove)
@@ -30,12 +34,14 @@ case ${1-} in
 *)
   echo "usage: @command@-voice-setup            add the @title@ voice for yourself"
   echo "       @command@-voice-setup --remove   remove it"
+  echo "       @command@-voice-setup --spoken   add it, and say so aloud (the menu entry)"
   [ "$1" = --help ] && exit 0
   exit 2 ;;
 esac
 
 if [ -e "$bin" ] && ! grep -q '@module@-voice-setup' "$bin"; then
   echo "$bin is there already, and was not made by this command. Nothing was changed." >&2
+  [ -z "$spoken" ] || spd-say "@title@ was there already. Nothing was changed." || true
   exit 1
 fi
 mkdir -p "${conf%/*}" "${bin%/*}"
@@ -53,3 +59,7 @@ chmod 755 "$bin"
 refresh "@title@ is ready. Choose it in Sona Manager, Speech, or try: spd-say -o @module@ hello" \
   "@title@ is ready. If your speechd.conf has AddModule lines, add this one:
 AddModule \"@module@\" \"$bin\" \"@module@.conf\""
+if [ -n "$spoken" ]; then
+  # in the new voice itself: hearing it is the proof that it works
+  spd-say -o @module@ "@title@ is ready. Choose it in Sona Manager, Speech." || true
+fi

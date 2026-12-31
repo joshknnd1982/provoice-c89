@@ -630,7 +630,8 @@ static int to_wav(int argc, char **argv)
     char err[256] = "the engine did not start";
     SdmParams p = { 0, 50, 50, 100 };
     long bytes;
-    int i = 3;
+    int i = 3, k;
+    size_t len;
     char *text;
     for (; i + 1 < argc && argv[i][0] == '-' && argv[i][1] && !argv[i][2]; i += 2) {
         if (argv[i][1] == 'v') {
@@ -651,7 +652,14 @@ static int to_wav(int argc, char **argv)
     le(wav, 16, 4); le(wav, 1, 2); le(wav, 1, 2); le(wav, (unsigned long)sdm_rate(), 4);
     le(wav, (unsigned long)sdm_rate() * 2, 4); le(wav, 2, 2); le(wav, 16, 2);
     fwrite("data\0\0\0\0", 1, 8, wav);
-    text = need(strdup(argv[i]));
+    /* every word, so that the text needs no quotes */
+    for (k = i, len = 1; k < argc; k++) len += strlen(argv[k]) + 1;
+    text = need(malloc(len));
+    *text = 0;
+    for (k = i; k < argc; k++) {
+        strcat(text, argv[k]);
+        if (k + 1 < argc) strcat(text, " ");
+    }
     speak(text, M_TEXT, &p, 0, 0);
     free(text);
     bytes = ftell(wav) - 44;
