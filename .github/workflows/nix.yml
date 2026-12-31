@@ -33,6 +33,10 @@ jobs:
             let pkgs = import (fetchTarball "https://github.com/NixOS/nixpkgs/archive/${{ env.NIXPKGS_REV }}.tar.gz") {
                   config.allowUnfree = true; };
             in (pkgs.callPackage ./package.nix { }).overrideAttrs { doCheck = false; }'
+      - name: Try out the embedded commands (for now)
+        run: |
+          for t in "One <<S9 two three>> four." "One <<P9 two three>> four." "<<S9 One two three four.>>" "One < two three four." "One two three four." "One S9 two three four."; do
+            for v in no yes; do ./quick/bin/sd_provoice --wav /tmp/x.wav -o EmbeddedCommands=$v "$t"; echo "TRY $v $(stat -c %s /tmp/x.wav) $(md5sum < /tmp/x.wav | cut -c1-6) $t"; done; done
       - name: Measure how quickly it answers
         run: python3 linux/test_latency.py ./quick/bin/sd_provoice
       - name: Hear it through a real Speech Dispatcher

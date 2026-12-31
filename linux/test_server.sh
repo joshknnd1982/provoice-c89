@@ -41,6 +41,7 @@ cat > "$HOME/.config/speech-dispatcher/speechd.conf" <<END
 LogLevel 5
 AudioOutputMethod "libao"
 AddModule "$name" "$bin" "$conf"
+AddModule "espeak-ng" "sd_espeak-ng" "espeak-ng.conf"
 DefaultModule $name
 END
 speech-dispatcher -s -t 0 -L "$work/log" -c unix_socket -S "$work/sock" &
@@ -74,6 +75,10 @@ with wave.open(sys.argv[2], "wb") as w:
     w.writeframes(d[:len(d) // 2 * 2])
 END
 fi
+# how quickly it answers through all this, compared with eSpeak NG
+if grep -qx espeak-ng "$work/modules"; then with=espeak-ng; else with=; fi
+python3 "$(dirname "$0")/test_service.py" "$work/sock" "$name" $with || trouble "too slow"
+
 # the menu entry: sets the voice up and says so, in that voice
 entry=$pkg/share/applications/$command-voice-setup.desktop
 sh -c "PATH=$pkg/bin:\$PATH; $(sed -n 's/^Exec=//p' "$entry")" > /dev/null

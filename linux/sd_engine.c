@@ -88,7 +88,7 @@ static SdmOption *option(int i)          /* the engine's own first; NULL after t
     while (sdm_options[n].name) n++;
     if (i < n) return &sdm_options[i];
     i -= n;
-    return i < (int)(sizeof common / sizeof *common) - 1 ? &common[i] : NULL;
+    return i < (int)(sizeof common / sizeof *common) - 1 && (sdm_has_pitch || i != O_CAPITAL) ? &common[i] : NULL;
 }
 
 static SdmOption *find_option(const char *name)
@@ -363,6 +363,15 @@ int sdm_out_spread(const short *pcm, long count, int textlen,
 
 typedef struct { char *s; int len, cap; int *offs, *ids; int n, capn, punct, caps, text; } Text;
 
+/* whether a text may hold the engine's own commands: the setting EmbeddedCommands or EmbeddedTags */
+static int own_commands(void)
+{
+    int i;
+    for (i = 0; sdm_options[i].name; i++)
+        if (!strncmp(sdm_options[i].name, "Embedded", 8)) return sdm_options[i].value;
+    return 0;
+}
+
 static void put(Text *t, const char *s, int n)
 {
     if (t->len + n + 1 > t->cap) {
@@ -489,7 +498,7 @@ static void put_utf8(Text *t, const char *s, int len, int spell)
             /* a sign that ends a phrase still ends it */
             if (strchr(".,;:!?", (int)c) && (i + 1 >= len || isspace((unsigned char)s[i + 1]))) put(t, one, 1);
             put(t, " ", 1);
-        } else if (n == 1 && c < 0x80 && ispunct((int)c) && t->text && strchr(sdm_names, (int)c)) {
+        } else if (n == 1 && c < 0x80 && ispunct((int)c) && t->text && strchr(sdm_names, (int)c) && !own_commands()) {
             put(t, " ", 1);              /* the engine would name it, and nobody asked */
         } else if (n == 1 && (unsigned char)s[i] >= 0x80) {   /* not UTF-8 */
             one[0] = (char)(0xc0 | (c >> 6)); one[1] = (char)(0x80 | (c & 0x3f));
@@ -633,6 +642,12 @@ static int piece(const char *s, int a, int len, int max)
     return len;
 }
 
+static int words_in(const char *s, int a, int b)   /* is there anything to say in it? */
+{
+    for (; a < b; a++) if (isalnum((unsigned char)s[a]) || (unsigned char)s[a] >= 0x80) return 1;
+    return 0;
+}
+
 static void speak(char *data, int type, const SdmParams *p, int spell, int caps, int punct)
 {
     Text t = { 0 };
@@ -649,20 +664,25 @@ static void speak(char *data, int type, const SdmParams *p, int spell, int caps,
     put(&t, "", 0);
     make_text(&t, data, type, spell, caps);
     while (a < t.len && !stopping) {
-        int b = piece(t.s, a, t.len, sdm_max_chunk), first = m, sound = 0;
+        int b = piece(t.s, a, t.len, sdm_max_chunk), first = m, last;
         char keep;
         for (i = m; sdm_cut_at_marks && i < t.n && t.offs[i] < b; i++) {
             int e = t.offs[i];
+            if (marks[t.ids[i]] && marks[t.ids[i]][0] == '\1' && e > a) { b = e; break; }     /* a break */
             while (e > a && strchr(" \"')", t.s[e - 1])) e--;
             if (e > a && strchr(".!?:;", t.s[e - 1])) { b = t.offs[i]; break; }
         }
         keep = t.s[b];
         while (m < t.n && (t.offs[m] < b || b == t.len)) t.offs[m++] -= a;
-        for (i = a; i < b; i++) if (isalnum((unsigned char)t.s[i]) || (unsigned char)t.s[i] >= 0x80) sound = 1;
         t.s[b] = 0;
-        if (sound) {
+        if (words_in(t.s, a, b)) {
             if (heard && sdm_gap_ms > 0) hold(NULL, (long)sdm_gap_ms * sdm_rate() / 1000);
-            sdm_speak(t.s + a, p, t.offs + first, t.ids + first, m - first);
+            /* Marks before the first word need no engine to place them. Nor do those
+             * after the last one, and without them an engine that would have to make
+             * the whole piece first, to know where they are, can start at once. */
+            for (; first < m && !words_in(t.s, a, a + t.offs[first]); first++) sdm_out(NULL, NULL, 0, t.ids[first]);
+            for (last = m; sdm_cut_at_marks && last > first && !words_in(t.s, a + t.offs[last - 1], b); ) last--;
+            sdm_speak(t.s + a, p, t.offs + first, t.ids + first, last - first);
         }
         /* marks the engine did not reach (nothing after them, or it failed) */
         for (i = first; i < m && !stopping; i++) sdm_out(NULL, NULL, 0, t.ids[i]);
@@ -755,6 +775,7 @@ static void *speaker(void *unused)
         pthread_mutex_unlock(&st_mx);
         say("701 BEGIN");
         if (read_settings()) sdm_configure();
+        if (job.caps == C_ICON && !sdm_has_pitch && job.type != M_TEXT) job.caps = C_SPELL;
         if (job.type != M_TEXT && job.caps == C_ICON && isupper((unsigned char)job.data[0]) && !job.data[1]) {
             job.p.pitch += common[O_CAPITAL].value;
             if (job.p.pitch > 100) job.p.pitch = 100;

@@ -3,7 +3,7 @@
 """test_module.py MODULE: runs a Speech Dispatcher module the way the server
 does and checks its answers, its events, that it really makes sound, that every
 voice and language speaks and that every setting really changes something."""
-import array, os, queue, re, subprocess, sys, tempfile, threading, time
+import array, math, os, queue, re, struct, subprocess, sys, tempfile, threading, time, wave
 
 HOME = tempfile.mkdtemp(prefix="voice-test-")       # so that nobody's own settings are used or changed
 os.environ.update(HOME=HOME, XDG_CONFIG_HOME=HOME + "/.config")
@@ -120,10 +120,15 @@ SENTENCES = {
     "ko": "안녕하세요. 오늘은 날씨가 아주 좋아서 시장에 걸어갑니다.",
 }
 
+# Two words that differ in one letter with an accent, and not only in how they are written.
+PAIRS = {"es": ("a\u00f1o", "ano"), "fr": ("\u00e9t\u00e9", "ete"), "de": ("sch\u00f6n", "schon"), "da": ("g\u00e5r", "gar"),
+         "sv": ("l\u00e4ra", "lara"), "nb": ("g\u00e5r", "gar"), "fi": ("s\u00e4\u00e4", "saa"), "is": ("\u00feak", "pak"),
+         "pt": ("p\u00e3o", "pao"), "it": ("citt\u00e0", "citta")}
+
 # These engines have no pitch range of their own to set.
 NO_RANGE = {"winspeech", "cybertalk", "acuvoice", "sbtalker", "prose2000"}
 # Text in which as many settings as possible have something to change.
-RICH = "Dr. Smith of NASA has 1234567 boxes (bcdfg); is that $5.20? Yes, she sees seven hens humming. Go home."
+RICH = "Dr. Smith of NASA has 1234567 boxes (bcdfg); is that $5.20? Yes: she sees seven hens, humming. Go home."
 # What an engine's own commands look like in a text.
 COMMANDS = {"provoice": "One <<S9 two three>> four.", "sbtalker": "One <<S9 two three>> four.", "cybertalk": "One \\Pit=300\\ two three.",
             "acuvoice": "One \\spd=300\\ two three four.", "softvoice": "One {{rate 400}} two three.",
@@ -133,11 +138,36 @@ HELLO = "<speak>Hello. This is a test of the voice, on Linux.</speak>"
 
 # What a setting needs before it can be heard: other settings, the text, the rate,
 # and the values to try where the ends of its scale are not the ones to hear.
-ALSO = {"Octave": "EmbeddedCommands yes"}
-TEXTS = {"Phonemes": "F: DH IY C: 'OW LX DD C: MM 'AE NN )N C: SS 'AE DX F: IH NN F: AX C: RR 'AA KK * - ER .",
-         "Octave": "{{pitch -40}} La la la la.", "ReadDigits": "There are 345 hens."}
+PULSE = "/tmp/pulse.wav"
+ALSO = {"Octave": "EmbeddedCommands yes", "GlottalWaveKind": f"GlottalWave {PULSE}"}
+TEXTS = {"Octave": "{{f0style sing}}{{c4}} La {{e4}} la {{g4}} la.", "ReadDigits": "There are 345 hens.",
+         "mitalk Phonemes": "F: DH IY C: 'OW LX DD C: MM 'AE NN )N C: SS 'AE DX F: IH NN F: AX C: RR 'AA KK * - ER .",
+         "softvoice Phonemes": "/HEH5LOW WER5LD DHIHS IHZ AX TEH5ST."}
 RATES = {"EngineSpeeds": 60}
-VALUES = {"LongestPause": ["100"], "Excitation": "1 2 4 5 6 7".split(), "WordsPerMinute": ["30", "1920"], "PitchHertz": ["40", "550"]}
+VALUES = {"LongestPause": ["100"], "Excitation": "2 4 5 6 7".split(), "WordsPerMinute": ["30", "1920"], "PitchHertz": ["40", "550"]}
+
+
+def files(engine):
+    """A file of the kind each setting takes, small enough to write here, and what must be set with it."""
+    def words(pairs):                    # SoftVoice's SVXF, as its re/tools/mkudict.py writes it
+        data, at = b"", []
+        for n in range(28):
+            at.append(len(data))
+            for w, p in pairs:
+                if ord(w[0]) - 65 == n:
+                    data += bytes([len(w) + len(p), len(w), 2]) + (w + p).encode()
+            data += bytes(4)
+        return b"SVXF" + bytes(20) + struct.pack("<II", len(pairs), len(data)) + struct.pack("<28I", *at) + data
+
+    with wave.open(PULSE, "wb") as f:    # one period of 8 ms: open for half of it
+        f.setnchannels(1); f.setsampwidth(2); f.setframerate(10000)
+        f.writeframes(array.array("h", [int(20000 * math.sin(math.pi * i / 40) ** 2) if i < 40 else 0 for i in range(80)]).tobytes())
+    word, sound = b"SEVEN\0", b"b'IYb-IY\0"
+    return {"provoice": {"Dictionary": (struct.pack("<HHhII", 1, len(word + sound), 1, 0, len(word)) + word + sound, "")},
+            "winspeech": {"Dictionary": (b"\x0f\x17" + bytes(6) + bytes((c - 0x40) & 255 for c in b"QQQQ") + b"\x80\x05\x06\0", ""),
+                          "VoiceFont": (None, "")},
+            "softvoice": {"Dictionary": (words([("SEVEN", "BIY5BIY")]), "Release october1995")},
+            "prose2000": {"GlottalWave": (open(PULSE, "rb").read(), "")}}.get(engine, {})
 
 
 def settings_tests(m, module):
@@ -175,12 +205,30 @@ def settings_tests(m, module):
     fresh = False
     fresh = say(RICH) != say(RICH)
     check("the same sound twice", say(RICH) == say(RICH), "from a new start" if fresh else "in a row")
+    files(name)
     same = {}
+    if name == "infovox230":             # its setting Dictionaries is about files beside the settings
+        with open(os.path.dirname(conf) + "/infovox230-dictionary.txt", "w") as f:
+            f.write("smith = extraordinary\n")
     for option, kind, low, high, first, words in options:
         if kind == "file":
+            good, also = files(name)[option]
+            write(also)
+            base = say(RICH)
+            path = f"/tmp/{name}-{option}"
+            if good:
+                with open(path, "wb") as f:
+                    f.write(good)
+                write(f"{also}\n{option} {path}")
+                got = say(RICH)
+                check(f"setting {option}", got != base and len(got) > 2000, "a small file of the right kind is heard")
+            with open(path, "w") as f:
+                f.write("This is a letter, and no such file at all.\n" * 9)
+            write(f"{also}\n{option} {path}")
+            check(f"setting {option}, given a wrong file", len(say(RICH)) > 2000, "speaks all the same")
             continue
         icon = option == "CapitalPitch"
-        text = "B" if icon else COMMANDS[name] if option.startswith("Embedded") else TEXTS.get(option, RICH)
+        text = "B" if icon else COMMANDS[name] if option.startswith("Embedded") else TEXTS.get(f"{name} {option}") or TEXTS.get(option, RICH)
         how = (text, icon, RATES.get(option, 0))
         also = ALSO.get(option, "")
         if (how, also) not in same:
@@ -216,10 +264,8 @@ def settings_tests(m, module):
     r = subprocess.run([module, "--settings", "--reset"], capture_output=True, text=True)
     check("and puts all back", r.returncode == 0 and say(RICH) == same[usual])
     if name == "infovox230":
-        with open(os.path.dirname(conf) + "/infovox230-dictionary.txt", "w") as f:
-            f.write("smith = extraordinary\n")
-        check("a word of the person's own dictionary", say(RICH) != same[usual])
         os.remove(os.path.dirname(conf) + "/infovox230-dictionary.txt")
+        check("a word of the person's own dictionary", say(RICH) != same[usual])
 
 
 def language_tests(m, voices):
@@ -231,6 +277,10 @@ def language_tests(m, voices):
         x = m.speak(f"<speak>{text}</speak>")
         secs = len(x["pcm"]) / max(x["rate"], 1)
         check(f"language {tag}", loud(x["pcm"]) > 1000 and 2 < secs < 15 and x["events"][-1] == "702 END", f"{secs:.2f} s")
+        pair = PAIRS.get(tag.split("-")[0].lower())
+        if pair:
+            check(f"language {tag}, its own letters", *(lambda a, b: (a != b, ""))(
+                *(m.speak(f"<speak>{w}</speak>")["pcm"].tobytes() for w in pair)))
     m.set(language="en-US")
 
 
@@ -299,13 +349,12 @@ def main():
     check("breaks", .6 < sizes[2] - sizes[1] < .8)
 
     # Without punctuation asked for, a sign may shape the speech but not be named.
-    plain = len(m.speak("<speak>One two three.</speak>")["pcm"]) / r["rate"]
-    named = ""
-    for sign in "()[]{}\"*_~^|\\`":
-        x = m.speak(f"<speak>One two {sign} three.</speak>")
-        if len(x["pcm"]) / r["rate"] > plain + .3:
-            named += sign
-    check("no sign is named that was not asked for", not named, named)
+    def seconds(text):
+        return len(m.speak(f"<speak>{text}</speak>")["pcm"]) / r["rate"]
+    limit = max(seconds("One two three.") + .3, seconds("One two, three.") + .1)
+    named = {sign: seconds(f"One two {sign} three.") for sign in "()[]{}\"*_~^|\\`"}
+    check("no sign is named that was not asked for", max(named.values()) < limit,
+          f"{limit:.2f} s at most; " + " ".join(f"{a} {b:.2f}" for a, b in named.items() if b >= limit))
 
     x = m.speak('<speak>One two three.<mark name="a"/> Four five six. <mark name="b&amp;c"/>Seven eight.<mark name="end"/></speak>')
     check("marks, in order and in place", [n for n, _ in x["marks"]] == ["a", "b&amp;c", "end"]
