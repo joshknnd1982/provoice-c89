@@ -1,0 +1,9 @@
+The code in this repository is by Josh Kennedy and is under the MIT License, in the
+file LICENSE.
+
+That license does not cover what comes from others:
+
+- The voice database, the rules and the dictionary. They come from Monologue for
+  Windows and belong to First Byte.
+
+Programs and libraries built from this repository hold both the code and that data.

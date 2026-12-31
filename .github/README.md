@@ -27,4 +27,4 @@ The add-on is built on Windows with `nvda\build_addon.bat` and both MinGW-w64 to
 
 ## Rights
 
-The built-in voice data, rules and dictionary are First Byte's. Redistributing them needs the right to do so. This repository has no licence file.
+The built-in voice data, rules and dictionary are First Byte's. Redistributing them needs the right to do so. The code is under the [MIT License](https://github.com/joshknnd1982/provoice-c89/blob/main/LICENSE), which does not cover this data; [NOTICE](https://github.com/joshknnd1982/provoice-c89/blob/main/NOTICE) says more.
