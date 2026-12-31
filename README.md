@@ -258,3 +258,22 @@ from `FB_11K8.DLL` and `FB_DEFLT.DIC`. Only the resources the engine uses are
 extracted; the rest of the DLL (its code) is not included. Because the library
 now contains this data, anyone redistributing it needs the right to distribute
 those files.
+
+## Sona Linux and NixOS
+
+ProVoice speaks on [Sona Linux](https://www.sonalinux.com) and NixOS (64-bit PCs) through Speech Dispatcher, so Linda, Orca and Fenrir can use it.
+
+1. From the release named "Sona Linux and NixOS" on the [releases page](https://github.com/joshknnd1982/provoice-c89/releases), download `provoice-speechd-1.0.0-x86_64-linux.nix-closure.xz` and `provoice-speechd-1.0.0-x86_64-linux.store-path.txt`.
+2. In a terminal, in the folder with both files:
+
+   ```sh
+   xz -dc provoice-speechd-1.0.0-x86_64-linux.nix-closure.xz | sudo nix-store --import
+   nix profile add $(cat provoice-speechd-1.0.0-x86_64-linux.store-path.txt)
+   provoice-voice-setup
+   ```
+
+3. Choose the voice in Sona Manager, Speech, or try it: `spd-say -o provoice hello`
+
+`provoice-voice-setup --remove` takes the voice out again.
+
+To build it yourself instead, in this folder: `nix-build -E 'with import <nixpkgs> { config.allowUnfree = true; }; callPackage ./package.nix { }'`

@@ -43,6 +43,9 @@ speech-dispatcher -s -t 0 -L "$work/log" -c unix_socket -S "$work/sock" &
 sd=$!
 export SPEECHD_ADDRESS="unix_socket:$work/sock"
 i=0; while [ ! -S "$work/sock" ]; do i=$((i + 1)); [ $i -lt 50 ] || trouble "Speech Dispatcher did not start"; sleep 0.2; done
+# when a module does not load, Speech Dispatcher quietly speaks with another
+timeout 20 spd-say -O > "$work/modules" || trouble "no list of modules"
+grep -qx "$name" "$work/modules" || { cat "$work/modules"; trouble "$name did not load"; }
 echo "voices: $(timeout 20 spd-say -o "$name" -L | tail -n +2 | wc -l)"
 parec -d test.monitor --format=s16le --rate=22050 --channels=1 > "$work/heard" &
 rec=$!

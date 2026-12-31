@@ -46,8 +46,12 @@ jobs:
         run: |
           python3 -m venv /tmp/asr && /tmp/asr/bin/pip -q install faster-whisper
           /tmp/asr/bin/python - <<'END'
+          import wave, numpy as np
           from faster_whisper import WhisperModel
-          segments, _ = WhisperModel("small.en", device="cpu", compute_type="int8").transcribe("heard.wav")
+          w = wave.open("heard.wav")
+          x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
+          x = np.interp(np.arange(0, len(x), w.getframerate() / 16000), np.arange(len(x)), x).astype(np.float32)
+          segments, _ = WhisperModel("small.en", device="cpu", compute_type="int8").transcribe(x)
           print("HEARD:", " ".join(s.text.strip() for s in segments))
           END
       - name: Export the package and everything it needs
@@ -62,3 +66,23 @@ jobs:
           name: nix-package
           path: dist
           compression-level: 0
+
+  # The exported package on a computer that has never seen it, installed with
+  # the commands in the README.
+  install:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: cachix/install-nix-action@v31
+      - uses: actions/download-artifact@v4
+        with:
+          name: nix-package
+      - name: Install it and run it
+        run: |
+          xz -dc *.nix-closure.xz | sudo "$(command -v nix-store)" --import > /dev/null
+          nix profile add "$(cat *.store-path.txt)"
+          ls ~/.nix-profile/bin
+          provoice-say --voices
+          sd_provoice --wav try.wav Hello from Sona Linux.
+          test "$(stat -c %s try.wav)" -gt 20000
