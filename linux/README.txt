@@ -40,6 +40,7 @@ Without Speech Dispatcher:
 Files: sd_engine.c is the Speech Dispatcher module, the same in every engine's
 repository; adapter.c connects this engine to it. test_module.py checks the
 module the way the server talks to it, test_server.sh through a real server,
+test_setup.sh the command that adds the voice,
 test_latency.py how quickly it answers, test_languages.py whether a speech
 recogniser understands it. ../nixos-module.nix adds the voice for everybody on
 a NixOS computer.
