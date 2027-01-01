@@ -35,6 +35,11 @@ jobs:
             in (pkgs.callPackage ./package.nix { }).overrideAttrs { doCheck = false; }'
       - name: Measure how quickly it answers
         run: python3 linux/test_latency.py ./quick/bin/sd_provoice
+      - name: Try the setup command
+        if: success() || failure()
+        run: |
+          sh linux/test_setup.sh ./quick provoice provoice
+          sudo env "PATH=$PATH" sh linux/test_setup.sh --root ./quick provoice provoice
       - name: Hear it through a real Speech Dispatcher
         if: success() || failure()
         run: |
